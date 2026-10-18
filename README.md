@@ -10,6 +10,20 @@ width. The stylesheet also makes room for the open summary panel, removes one
 narrow task-title cap, and gives the fixed title header an opaque background.
 Native padding still applies; “full width” does not mean edge-to-edge.
 
+## Before and after
+
+Real screenshots from the owner's Codex, with private text covered by opaque
+redaction blocks. Click either image to view it at full resolution.
+
+| Before: narrow conversation column | After: wider conversation and composer |
+| --- | --- |
+| [![Codex before: narrow conversation column, with private text redacted](docs/images/before.png)](docs/images/before.png) | [![Codex after: wider conversation and composer, with private text redacted](docs/images/after.png)](docs/images/after.png) |
+
+These historical screenshots show different content and window heights, not a
+controlled same-content comparison. The after image uses the earlier 80%
+preset; today's preset is 90%. No cropping, scaling, or AI regeneration was
+applied to the source images. See [image provenance](docs/images/README.md).
+
 ## Before you install
 
 - macOS only. This release does not ship a Windows helper or offer tested
@@ -78,8 +92,8 @@ Opening that icon while a styled instance is still running does not reset it.
 The installer copies the official app's currently selected Dock icon locally.
 This is an installation-time snapshot, not an icon watcher. Rerun the
 installer after changing the selected icon or appearance to refresh it. The
-repository contains no OpenAI icon artwork, screenshots, or extracted app
-assets.
+repository contains no extracted OpenAI icons or app-bundle assets. The layout
+examples are sanitized, user-provided screenshots published with permission.
 
 In app versions that expose a **Full width pages** setting, that setting has
 been separate from chat width; its behavior may change in later versions.

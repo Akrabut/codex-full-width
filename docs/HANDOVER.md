@@ -18,6 +18,8 @@ Keep these properties when making changes:
   the app quits. The helper disconnecting does not close that listener.
 - Keep proprietary app assets out of this repository and published archives.
   The installer may copy them from the user's own installation locally.
+  Sanitized screenshots supplied and approved by their owner may document the
+  layout; this does not permit extracting or redistributing app-bundle assets.
 
 ## Source map
 

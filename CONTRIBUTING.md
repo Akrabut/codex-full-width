@@ -43,9 +43,12 @@ user's working app or uninstall their launcher without agreement.
   geometry, not just the presence of CSS text. Check narrow layouts, summary
   panels, fixed headers, and long task titles.
 - Do not modify the official bundle or include its proprietary files, icons,
-  screenshots, extracted stylesheet, or archive contents in a change or release.
+  extracted stylesheet, or archive contents in a change or release.
   Tests may read the user's local installation without committing those assets.
-- Do not commit logs, chat content, account/profile data, tokens, or personal
+- Sanitized user-provided screenshots may be included with explicit permission.
+  Review every visible region for private data before publication. Preserve
+  actual layout geometry and clearly label historical or non-controlled examples.
+- Do not commit logs, private chat content, account/profile data, tokens, or personal
   machine paths. Use synthetic examples in tests and reports.
 - Document behavioral and security changes. In particular, keep the lifetime
   of the app's debugging listener explicit.

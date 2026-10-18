@@ -28,8 +28,13 @@ was read locally, not redistributed.
 
 The current width stylesheet and one-shot launcher were preserved from the
 existing local implementation. The retired watcher/bootstrap entry points were
-removed from the shared core before publication. No private workspace history,
-conversation screenshots, logs, or official app assets were copied into Git.
+removed from the shared core before publication. The initial source snapshot
+contained no private workspace history, conversation screenshots, logs, or
+official app assets.
+
+Owner-authorized, redacted historical screenshots were subsequently added to
+illustrate the layout. They show different content and are not a controlled
+comparison or a new real-app acceptance run. See [image provenance](images/README.md).
 
 ## Not established by these checks
 
