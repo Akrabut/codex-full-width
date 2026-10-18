@@ -1,0 +1,133 @@
+# Maintainer handover
+
+## Scope and invariants
+
+The supported workflow is a per-user, one-click macOS launcher around the
+official `/Applications/ChatGPT.app`. It must not patch, re-sign, or replace
+that bundle. The installed launcher itself is ad-hoc signed locally.
+
+Keep these properties when making changes:
+
+- No `SIGUSR1`, process watcher, LaunchAgent, login item, reload hook, or
+  persistent helper connection. Never retrofit an already-running app.
+- Verify the official signature before launch; do not add an insecure bypass.
+- Use an ephemeral loopback CDP port and validate discovery against this launch.
+- Apply one stylesheet to the expected primary renderer, probe it, disconnect,
+  and exit. Preserve or remove the prior style on failure where possible.
+- Keep the debug-endpoint risk visible: Chromium continues listening until
+  the app quits. The helper disconnecting does not close that listener.
+- Keep proprietary app assets out of this repository and published archives.
+  The installer may copy them from the user's own installation locally.
+
+## Source map
+
+| File | Responsibility |
+| --- | --- |
+| `src/cdp-launcher.mjs` | Cold launch, discovery/ownership checks, renderer readiness, one-shot injection, rollback, JSON CLI result. |
+| `src/codex-full-width.mjs` | Shared stylesheet, bounded WebSocket client, official-signature check, and process listing. |
+| `scripts/install.sh` | Pin Node, retire the named legacy agent, stage per-user app/helper, copy local icon, sign only the new launcher. |
+| `scripts/uninstall.sh` | Unload the named legacy agent and remove only this launcher's artifacts. |
+| `test/` | Portable unit tests, macOS installer tests, and an isolated Chrome geometry fixture. |
+
+The launcher checks for the exact main executable, including launches with
+arguments. It refuses an existing instance, verifies the expected OpenAI
+signature identifier/team, removes only a regular stale `DevToolsActivePort`
+file, and starts the official executable with:
+
+```text
+--remote-debugging-address=127.0.0.1
+--remote-debugging-port=0
+```
+
+It reads fresh discovery data at
+`~/Library/Application Support/Codex/DevToolsActivePort`. The browser endpoint
+must match that file's port and browser UUID, and `lsof` must attribute the
+loopback listener to the PID just launched. Renderer discovery must yield
+exactly one `page` at `app://-/index.html`, using the expected same-port
+loopback WebSocket path without credentials or extra URL components.
+
+The renderer must have a head, body, and `data-codex-window-type="electron"`.
+Injection replaces the fixed `local-codex-full-width-style-v1` style element.
+The immediate probe checks the two computed width variables are `90%`. This
+is deliberately a narrow compatibility check, not visual acceptance.
+Connections and requests have deadlines and close on success or failure.
+Injection failure attempts to restore the prior style, but a crashed renderer
+can prevent rollback. The app is not automatically terminated on failure.
+
+## Layout contract
+
+The body sets conversation and adjacent-composer maximum-width variables to
+`90% !important`. That preserves 5% outer gutters within the available region,
+plus native content padding. Do not turn it into a global `100vw` override.
+Markdown table blocks, their wrappers, and tables fill the inner content
+region. Diagrams and media keep native wide-block limits.
+
+If intentionally changing the 90% policy, update both CSS variables in
+`FULL_WIDTH_CSS`, the hard-coded `90%` comparisons in
+`buildRendererInjection()` in `src/cdp-launcher.mjs`, and the matching unit and
+geometry assertions. Changing only the two CSS declarations makes the launcher
+reject its own width probe. Revalidate gutters, composer, tables, and panels.
+
+When the recognized summary panel is open, the stylesheet reserves 316px at
+the transcript's inline end and clears the table's native shift. It also
+uncaps the recognized 320px title descendant and makes the semantic app header
+opaque. These selectors and dimensions depend on private DOM/CSS internals;
+they are candidates for breakage after every app update.
+
+Only the existing document is styled. SPA navigation retains that document's
+style element. Full reloads, renderer replacement, and new windows are outside
+the persistence contract. Do not “fix” those limits by silently adding hooks
+or a daemon.
+
+## Verification before release
+
+Run all three test lanes described in [CONTRIBUTING.md](../CONTRIBUTING.md).
+The integration test reads an installed app stylesheet into a synthetic
+native-class fixture in an isolated headless Chrome profile. It does not
+exercise real Codex startup, the live DOM, authentication, or actual chats.
+A passing CI or fixture run must not be called live-app verification.
+
+Then explicitly perform a manual cold-start acceptance pass on macOS. This
+requires quitting the user's app and should never be done without their
+agreement if it would interrupt work.
+
+1. Record macOS, Node, official app version/build, and repository commit.
+2. Preview the installer, install, and confirm the official bundle still
+   passes `codesign --verify --deep --strict /Applications/ChatGPT.app`.
+3. Fully quit with `Cmd-Q`, launch **Codex Full Width**, and check the success
+   JSON in `launcher.log`. Check no helper/watcher remains after injection.
+4. Use non-sensitive sample content: a paragraph and a six-column Markdown
+   table with ten rows. Check actual prose, table block/wrapper/cells, and
+   composer widths at both wide and narrow window sizes. Tables should fill
+   the inner content region, not escape it.
+5. Open/close the summary panel. Check prose and tables do not overlap it.
+   Scroll under the header and check it remains opaque. Open a task with a
+   long title and check the intended title cap is removed without broken controls.
+6. Navigate to another conversation. Check the same document remains styled.
+   Confirm the documented limitation for full reload/new windows; fully quit
+   and relaunch to restore styling.
+7. Try the launcher while the app is already running: it must refuse without
+   signaling or attaching. Check errors are visible and no helper is retained.
+8. Quit completely and open the stock icon: check the stock layout returns and
+   the previous debug listener is gone. Check uninstall dry-run targets, then
+   test removal in a disposable installation or with explicit user agreement.
+
+In release notes, distinguish lanes as `pass`, `fail`, or `not run`, with the
+tested versions and date. Do not invent a last-known-good app version from a
+fixture comment or source inspection. There is no memory/freeze guarantee.
+
+## Updating and retiring old installations
+
+Source changes do not update installed copies. Rerun `bash scripts/install.sh`
+after pulling a change, changing Node's resolved executable, or refreshing the
+icon snapshot; then completely quit/relaunch the app.
+
+The installer disables and unloads only `local.codex-full-width.helper` and
+removes its named plist. This retires an older inspector-signaling watcher;
+that workflow is not shipped or supported here. Do not suggest reviving it.
+If unloading cannot be safely confirmed, installation/removal stops before
+replacing/removing the helper artifacts. Do not tell users to bypass that gate.
+
+The first public repository is macOS-only. Historical Windows experimentation
+is not a supported or distributed alternative. Any future platform support
+needs its own launcher, security review, tests, and real-app acceptance.

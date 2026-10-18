@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+work/
+outputs/
+*.app/
+*.asar
+*.icns
+*.car
+DevToolsActivePort

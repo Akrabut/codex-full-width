@@ -1,0 +1,19 @@
+{
+  "name": "codex-full-width",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Akrabut/codex-full-width.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/cdp-launcher.test.mjs test/codex-full-width.test.mjs test/chrome-fixture.test.mjs",
+    "test:macos": "node --test test/install.test.mjs test/macos.test.mjs",
+    "test:integration": "node --test test/one-shot-renderer.integration.test.mjs"
+  }
+}
