@@ -64,6 +64,11 @@ plus native content padding. Do not turn it into a global `100vw` override.
 Markdown table blocks, their wrappers, and tables fill the inner content
 region. Diagrams and media keep native wide-block limits.
 
+Only conversation prose gets a separate 48em cap and 1.8× line height. The
+cap approximates 100 characters of English, not 100 fixed-width columns.
+Keep the cap off shared message containers: tables, code, and diffs can also
+appear inside list items.
+
 If intentionally changing the 90% policy, update both CSS variables in
 `FULL_WIDTH_CSS`, the hard-coded `90%` comparisons in
 `buildRendererInjection()` in `src/cdp-launcher.mjs`, and the matching unit and

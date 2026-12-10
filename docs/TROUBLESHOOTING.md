@@ -56,7 +56,9 @@ may also include a short `code`.
 The intended chat/composer width is 90% of the available conversation area,
 not the whole window. The 5% outer gutters are intentional; native padding
 and the summary-panel reserve further reduce usable inner width. Tables should
-fill that inner region. Other wide blocks retain the app's native limits.
+fill that inner region. On wide windows, paragraphs and text-only list items
+intentionally wrap sooner (about 100 English characters per line). Code and
+other wide blocks retain the app's native limits.
 
 Private CSS variables/selectors can change without notice. Collect a minimal,
 non-sensitive reproduction at the affected window size, app version/build,

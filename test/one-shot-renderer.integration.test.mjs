@@ -64,9 +64,12 @@ function nextCdpEvent(connection, method) {
   });
 }
 
-// Read only the archive header and one stylesheet, never the 567 MB archive.
+// Read the header and individual CSS chunks, never the whole archive.
 async function installedStylesheet() {
-  const archive = await open(asarPath, "r");
+  const archive = await open(path.join(path.dirname(asarPath), "webview.asar"), "r").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return open(asarPath, "r"); // Older releases embedded the webview in app.asar.
+  });
   try {
     const prefix = Buffer.alloc(16);
     await archive.read(prefix, 0, prefix.length, 0);
@@ -75,13 +78,18 @@ async function installedStylesheet() {
     const header = Buffer.alloc(headerLength);
     await archive.read(header, 0, header.length, 16);
     const files = JSON.parse(header.toString()).files.webview.files.assets.files;
-    const name = Object.keys(files).find((file) => /^app-shared-.*\.css$/.test(file));
-    assert.ok(name, "The installed app must expose its native shared stylesheet");
-    const entry = files[name];
-    assert.ok(!entry.unpacked && entry.size < 8 * 1024 * 1024);
-    const css = Buffer.alloc(entry.size);
-    await archive.read(css, 0, css.length, 8 + prefix.readUInt32LE(4) + Number(entry.offset));
-    return { name, css };
+    const candidates = [
+      ...Object.entries(files).filter(([name]) => /^app-shared-.*\.css$/.test(name)),
+      ...Object.entries(files.async?.files ?? {}).filter(([name]) => name.endsWith(".css"))
+        .sort(([, a], [, b]) => b.size - a.size).map(([name, entry]) => [`async/${name}`, entry]),
+    ];
+    for (const [name, entry] of candidates) {
+      if (entry.unpacked || entry.size >= 8 * 1024 * 1024) continue;
+      const css = Buffer.alloc(entry.size);
+      await archive.read(css, 0, css.length, 8 + prefix.readUInt32LE(4) + Number(entry.offset));
+      if (["--thread-content-responsive-max-width:", "--thread-body-max-width:", "--composer-adjacent-max-width:"].every((token) => css.includes(token))) return { name, css };
+    }
+    assert.fail("The installed webview must expose its native thread-layout stylesheet");
   } finally {
     await archive.close();
   }
@@ -91,6 +99,7 @@ async function installedStylesheet() {
 // app's app-initial and thread-scroll-layout bundles (26.1007.30912).
 // Electron leaves expanded/compact variables undefined: preserve `inherit`.
 const contentClasses = "[--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] [--thread-body-max-width:calc(var(--thread-content-max-width)+var(--thread-body-inline-padding,0px)*2)] mx-auto w-full max-w-(--thread-body-max-width) px-[var(--thread-body-inline-padding,var(--padding-toolbar))]";
+const sampleText = "We set the sketches beside the window so that everyone could read the notes in the morning light. The longer examples needed more room, but the words were easier to follow when each line ended within sight. ".repeat(3).trim();
 const fixture = `<!doctype html><html data-codex-window-type="electron"><head>
 <link rel="stylesheet" href="/native.css"><style>
   #shell { width:1200px; margin:0 auto; container:app-shell-main-content / inline-size; }
@@ -102,10 +111,16 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
 <div data-app-shell-main-content-top-fade class="relative flex min-h-0 flex-1 [--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)] @max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]">
   <div class="thread-scroll-container w-full">
     <div id="transcript" data-thread-user-message-navigation-content="true" class="relative flex flex-1 shrink-0 flex-col ${contentClasses}">
-      <p id="prose">A transcript that must genuinely widen.</p>
-      <div id="table-scroller"><div id="table-block" data-markdown-table="true" class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
-        <div id="table-wrapper" class="w-fit"><table id="table"><tbody><tr><td>First</td><td>Second</td></tr></tbody></table></div>
-      </div></div>
+      <div data-markdown-text-tone="user-message"><p id="user-prose">Can you explain the table?</p></div>
+      <div id="message-body" data-markdown-text-style="assistant-message">
+        <p id="prose">${sampleText}</p>
+        <ul><li id="list-text">${sampleText}</li></ul>
+        <pre id="code"><code>const columns = records.map(record => record.id);</code></pre>
+        <ul><li><p id="list-intro">An example inside a list:</p><pre id="list-code"><code>return columns;</code></pre></li></ul>
+        <div id="table-scroller"><div id="table-block" data-markdown-table="true" class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
+          <div id="table-wrapper" class="w-fit"><table id="table"><tbody><tr><td>First</td><td>Second</td></tr></tbody></table></div>
+        </div></div>
+      </div>
     </div>
   </div>
   <div data-thread-scroll-footer="true" class="absolute inset-x-0 bottom-0"><div id="footer" data-pip-obstacle="thread-footer" class="relative z-10 flex flex-col ${contentClasses}"><div id="composer" data-codex-composer-root>Composer</div></div></div>
@@ -114,7 +129,22 @@ window.render();
 window.measure = () => {
   const rect = id => { const r=document.getElementById(id).getBoundingClientRect(); return {width:r.width,right:r.right,x:r.x}; };
   const style = getComputedStyle(document.getElementById('transcript'));
-  return { shell:rect('shell'), transcript:rect('transcript'), prose:rect('prose'), footer:rect('footer'), composer:rect('composer'), tableBlock:rect('table-block'), tableWrapper:rect('table-wrapper'), table:rect('table'), paddingStart:parseFloat(style.paddingInlineStart), paddingEnd:parseFloat(style.paddingInlineEnd), styles:document.querySelectorAll('#local-codex-full-width-style-v1').length, summary:document.getElementById('summary') ? rect('summary') : null };
+  return { shell:rect('shell'), transcript:rect('transcript'), message:rect('message-body'), prose:rect('prose'), list:rect('list-text'), footer:rect('footer'), composer:rect('composer'), code:rect('code'), tableBlock:rect('table-block'), tableWrapper:rect('table-wrapper'), table:rect('table'), paddingStart:parseFloat(style.paddingInlineStart), paddingEnd:parseFloat(style.paddingInlineEnd), styles:document.querySelectorAll('#local-codex-full-width-style-v1').length, summary:document.getElementById('summary') ? rect('summary') : null };
+};
+// Count characters on rendered lines, excluding the partial last line.
+window.fullLineLengths = id => {
+  const text = document.getElementById(id).firstChild;
+  const range = document.createRange();
+  const lines = [];
+  let top;
+  for (let i = 0; i < text.length; i++) {
+    range.setStart(text, i);
+    range.setEnd(text, i + 1);
+    const y = range.getBoundingClientRect().top;
+    if (y !== top) { lines.push(0); top = y; }
+    lines[lines.length - 1]++;
+  }
+  return lines.slice(0, -1);
 };
 </script></body></html>`;
 
@@ -180,20 +210,44 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.equal(sample.styles, 1);
       assert.equal(sample.transcript.width, 1080, "Transcript must use 90% of its 1200px region");
       assert.equal(sample.footer.width, 1080, "Composer footer must genuinely widen");
-      assert.equal(sample.prose.width, 1080 - sample.paddingStart - sample.paddingEnd);
+      const innerWidth = 1080 - sample.paddingStart - sample.paddingEnd;
+      assert.equal(sample.message.width, innerWidth);
+      assert.equal(sample.code.width, innerWidth, "Code must remain as wide as the message body");
       assert.equal(sample.composer.width, 1080 - before.paddingStart - before.paddingEnd);
       for (const rectangle of [sample.tableBlock, sample.tableWrapper, sample.table]) {
-        assert.ok(Math.abs(rectangle.width - sample.prose.width) < 1, "Every table layer must fill the inner transcript region");
+        assert.ok(Math.abs(rectangle.width - innerWidth) < 1, "Every table layer must fill the inner transcript region");
       }
     };
     const after = await evaluate("measure()");
     assertWide(after);
+    await t.test("ordinary English prose and list items wrap at about 100 characters per line", async () => {
+      for (const id of ["prose", "list-text", "user-prose", "list-intro"]) {
+        const { width, font, leading } = await evaluate(`(() => {
+          const el = document.getElementById(${JSON.stringify(id)}), style = getComputedStyle(el);
+          return { width: el.getBoundingClientRect().width, font: parseFloat(style.fontSize), leading: parseFloat(style.lineHeight) };
+        })()`);
+        assert.equal(width, 48 * font, id + " must be capped at 48em");
+        assert.ok(Math.abs(leading / font - 1.8) < 0.001, id + " must use 1.8 line spacing");
+        if (id === "prose" || id === "list-text") {
+          const lengths = await evaluate(`fullLineLengths(${JSON.stringify(id)})`);
+          assert.ok(lengths.length >= 3, id + " must actually wrap");
+          const mean = lengths.reduce((sum, n) => sum + n, 0) / lengths.length;
+          assert.ok(mean >= 85 && mean <= 115, `${id}: expected roughly 100 characters per line; observed ${lengths}`);
+          t.diagnostic(`${id}: ${lengths.join(", ")} characters on complete lines`);
+        }
+      }
+      assert.ok((await evaluate("document.getElementById('list-code').getBoundingClientRect().width")) > 900,
+        "Capping list text must not also cap a code block in the same item");
+    });
     await evaluate("history.pushState({}, '', '/another-chat'); render(); document.body.style.setProperty('--thread-content-max-width','40rem'); document.body.style.setProperty('--composer-adjacent-max-width','40rem'); true");
     assertWide(await evaluate("measure()"));
     const compact = await evaluate("document.querySelector('#shell').style.width='800px'; measure()");
     assert.equal(compact.transcript.width, 720, "The native compact container branch must also retain 90% width");
     assert.equal(compact.composer.width, 688);
     assert.equal(compact.table.width, 688);
+    assert.equal(compact.code.width, 688);
+    assert.equal(compact.prose.width, compact.message.width, "Prose must shrink with its available width");
+    assert.ok(compact.list.width <= compact.message.width && compact.list.width < after.list.width);
     await evaluate("document.querySelector('#shell').style.width='1200px'; true");
     await evaluate("document.querySelector('.thread-scroll-container').insertAdjacentHTML('beforeend','<aside id=summary data-pip-obstacle=thread-summary-panel>Summary</aside>'); true");
     const summary = await evaluate("measure()");
@@ -205,7 +259,7 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     const reloaded = await evaluate("measure()");
     assert.equal(reloaded.styles, 0, "One-shot styling must intentionally disappear on document reload");
     assert.equal(reloaded.transcript.width, 768);
-    t.diagnostic(`${name}: transcript ${before.transcript.width}->${after.transcript.width}px; composer ${before.composer.width}->${after.composer.width}px; inner/table ${after.prose.width}px; helper exited and disconnected`);
+    t.diagnostic(`${name}: transcript ${before.transcript.width}->${after.transcript.width}px; composer ${before.composer.width}->${after.composer.width}px; prose ${after.prose.width}px; table ${after.table.width}px; helper exited and disconnected`);
   } finally {
     renderer?.close();
     await cleanupFixture({ browser, browserExited, server, profile });

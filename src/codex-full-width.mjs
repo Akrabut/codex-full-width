@@ -161,6 +161,21 @@ export const FULL_WIDTH_CSS = `
   --composer-adjacent-max-width: 90% !important;
 }
 
+/* Limit reading width on text itself, not on the transcript or the composer. */
+:root[data-codex-window-type="electron"] :is(
+  .thread-scroll-container :is([data-markdown-text-style="assistant-message"], [data-markdown-text-tone="user-message"]),
+  .messaging-root .message-text:not(.big-emoji)
+) :is(p, li):not(:where(table *, pre *, [data-diff-view] *)),
+:root[data-codex-window-type="electron"] .messaging-root .message-text:not(.big-emoji)
+  [data-fitted-message-text]:not([data-markdown-text-style]) {
+  line-height: 1.8;
+
+  /* A list item or paragraph can also wrap a wide block. Leave that block room. */
+  &:not(:has(div, pre, table, figure, img, video, canvas, iframe, details, [data-diff-view])) {
+    max-inline-size: min(100%, 48em);
+  }
+}
+
 :root[data-codex-window-type="electron"]
   [data-markdown-table="true"] {
   --thread-content-max-width: 100% !important;
