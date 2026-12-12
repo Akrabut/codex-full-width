@@ -239,6 +239,18 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.ok((await evaluate("document.getElementById('list-code').getBoundingClientRect().width")) > 900,
         "Capping list text must not also cap a code block in the same item");
     });
+    await t.test("the native translate shift cannot push the transcript under the sidebar", async () => {
+      // The app re-centers its narrow column with the individual translate property.
+      const { translate, left, shellLeft } = await evaluate(`(() => {
+        const column = document.getElementById('transcript');
+        column.style.translate = '-150px';
+        const out = { translate: getComputedStyle(column).translate, left: column.getBoundingClientRect().left, shellLeft: document.getElementById('shell').getBoundingClientRect().left };
+        column.style.translate = '';
+        return out;
+      })()`);
+      assert.equal(translate, "none", "The injected stylesheet must cancel the native translate shift");
+      assert.ok(left >= shellLeft, "The transcript must stay inside the conversation area");
+    });
     await evaluate("history.pushState({}, '', '/another-chat'); render(); document.body.style.setProperty('--thread-content-max-width','40rem'); document.body.style.setProperty('--composer-adjacent-max-width','40rem'); true");
     assertWide(await evaluate("measure()"));
     const compact = await evaluate("document.querySelector('#shell').style.width='800px'; measure()");
