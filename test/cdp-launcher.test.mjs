@@ -705,7 +705,8 @@ test("waitForActivePort ignores stale discovery data from an earlier launch", as
       "45555\n/devtools/browser/stale-browser\n",
     );
     await utimes(activePortPath, new Date(0), new Date(0));
-    const launchStartedAt = Date.now();
+    // Keep the fixture independent of filesystem timestamp granularity.
+    const launchStartedAt = 1_000;
     let sleepCount = 0;
 
     const result = await waitForActivePort(activePortPath, launchStartedAt, {
@@ -716,6 +717,7 @@ test("waitForActivePort ignores stale discovery data from an earlier launch", as
           activePortPath,
           "56711\n/devtools/browser/current-browser\n",
         );
+        await utimes(activePortPath, new Date(2_000), new Date(2_000));
       },
     });
 

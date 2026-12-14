@@ -123,11 +123,11 @@ test("InspectorConnection expires an unanswered request and releases pending sta
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const connection = new InspectorConnection(
     `ws://127.0.0.1:${server.address().port}/test`,
-    globalThis.WebSocket,
-    { timeoutMs: 25 },
   );
   try {
     await connection.connect();
+    // Only the unanswered request should have a short deadline, not the handshake.
+    connection.timeoutMs = 25;
     const error = await Promise.race([
       connection.send("Runtime.getHeapUsage").then(() => null, (error) => error),
       new Promise((resolve) => setTimeout(() => resolve(null), 150)),
