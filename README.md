@@ -4,16 +4,18 @@ A small, unofficial macOS launcher for a wider Codex conversation layout. It
 opens your existing, signed app and applies one stylesheet in memory; it does
 not modify the official app bundle.
 
-Codex replies, activity rows, and preview cards share a centered reading
-column. Message text uses at least 19px with 1.65× line spacing. The column
-wraps at 53em (roughly 110 English characters) or sooner in narrow windows.
-Your prompts align to the right edge and use up to 84% of the column.
+Codex replies, activity rows, preview cards, and the thread input box share
+one centered column. Messages use at least 18px text with 1.65× line spacing.
+At 18px the column fits roughly 125 English characters per line and reaches
+about 1,180 displayed pixels at 110% zoom. It shrinks in narrower windows.
+The launcher leaves app zoom and input text size alone. Your prompts align
+to the right edge and use up to 84% of the column.
 
 Simple Markdown tables line up with the text. Tables with more content
 expand only as far as needed, up to the available transcript width. If the
 columns still can't fit, you can scroll sideways inside the table.
 
-Code, diffs, and the input box keep the wider 90% layout, with native
+Code and diffs keep the wider 90% layout, with native
 padding. The stylesheet also makes room for the active chat's summary panel,
 removes a narrow task-title cap, and gives the fixed header an opaque
 background. Dot keeps its separate 48em prose cap and 1.8× line spacing.

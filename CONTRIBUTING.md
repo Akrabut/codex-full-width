@@ -39,7 +39,8 @@ user's working app or uninstall their launcher without agreement.
   failed probe, and rollback/disconnection.
 - Keep the helper one-shot. Do not add watchers, app signals, reload hooks,
   broad debugging origins, or silently attach to an existing process.
-- Preserve 90% chat/composer width. Check that simple tables align with prose,
+- Preserve the 90% outer transcript and footer. Check that the visible thread
+  input and simple tables align with both edges of the reading column,
   dense tables can expand, and any horizontal scrolling stays inside the table.
   Validate actual geometry at narrow widths and with the summary panel open.
   Check fixed headers and long task titles.

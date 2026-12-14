@@ -53,14 +53,14 @@ may also include a short `code`.
 
 ## Width, tables, summary panels, or titles look wrong
 
-The intended chat/composer width is 90% of the available conversation area,
+The outer transcript and footer use 90% of the available conversation area,
 not the whole window. The 5% outer gutters are intentional; native padding
 and the summary-panel reserve further reduce usable inner width. Small tables
 match the reading column. Wider tables can expand to the inner region and
-scroll horizontally inside it. Codex replies and activity cards share a narrower
-centered column (about 110 English characters per line). At 19px the column
-is at most 1,007 CSS pixels wide; zoom and larger font settings increase the
-displayed size. Code and other wide blocks retain the app's native limits.
+scroll horizontally inside it. Codex replies, activity cards, and the thread
+input share a centered column. At 18px the column is at most 1,072.8 CSS
+pixels wide (about 1,180 displayed at 110% zoom). Larger font settings also
+increase its width. Code and other wide blocks retain the app's native limits.
 
 Private CSS variables/selectors can change without notice. Collect a minimal,
 non-sensitive reproduction at the affected window size, app version/build,

@@ -66,9 +66,11 @@ reading column to the full inner transcript width. The wrapper and table fill
 that block. Keep any overflow inside the native horizontal scroller. Diagrams
 and media keep native wide-block limits.
 
-Codex uses the larger of 19px and the configured chat font size, with a
-1.65× line height for message text. The 53em reading column is 1,007 CSS px
-at 19px (about 1,108 displayed at 110% zoom). Center regular rows as a unit.
+Codex uses the larger of 18px and the configured chat font size, with a
+1.65× line height for message text. The reading column is 59.6 times that
+font size: 1,072.8 CSS px at 18px (about 1,180 displayed at 110% zoom).
+Center the thread input on the same column without resizing its padded
+footer or changing the input font. Center regular rows as a unit.
 For mixed replies, center only their text and cards: tables, code, and diffs
 can also appear inside list items. Dot uses a separate 48em / 1.8× fallback.
 

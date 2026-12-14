@@ -161,7 +161,7 @@ export const FULL_WIDTH_CSS = `
   --composer-adjacent-max-width: 90% !important;
 }
 
-/* Limit reading width on text itself, not on the transcript or the composer. */
+/* Limit prose without narrowing the transcript or its wide blocks. */
 :root[data-codex-window-type="electron"] :is(
   .thread-scroll-container :is([data-markdown-text-style="assistant-message"], [data-markdown-text-tone="user-message"]),
   .messaging-root .message-text:not(.big-emoji)
@@ -175,11 +175,28 @@ export const FULL_WIDTH_CSS = `
   }
 }
 
+/* Share one measure with the visible Codex thread input, not its padded footer.
+   Depending on the layout, the footer is inside or beside the scroller. */
+:root[data-codex-window-type="electron"] :is(
+  .thread-scroll-container [data-turn-transcript],
+  :is(
+    .thread-scroll-container:has([data-turn-transcript]) [data-thread-scroll-footer],
+    .thread-scroll-container:has([data-turn-transcript]) ~ [data-thread-scroll-footer]
+  ) [data-codex-composer-root][data-composer-placement="thread"]
+) {
+  --codex-reading-font: max(18px, var(--codex-chat-font-size, 1rem));
+  --codex-reading-width: calc(59.6 * var(--codex-reading-font));
+
+  &[data-codex-composer-root] {
+    inline-size: 100%;
+    max-inline-size: var(--codex-reading-width);
+    margin-inline: auto;
+  }
+}
+
 /* Center whole Codex rows so tool cards, replies, and prompts share one column.
    Mixed replies keep their wide blocks; center their ordinary Markdown separately. */
 :root[data-codex-window-type="electron"] .thread-scroll-container [data-turn-transcript] {
-  --codex-reading-font: max(19px, var(--codex-chat-font-size, 1rem));
-  --codex-reading-width: calc(53 * var(--codex-reading-font));
   --codex-reading-leading: 1.65;
 
   /* Preserve the app's heading hierarchy and the native metrics of embedded tools. */

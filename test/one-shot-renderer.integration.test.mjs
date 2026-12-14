@@ -102,7 +102,7 @@ const contentClasses = "[--thread-content-max-width:var(--thread-content-respons
 const sampleText = "We set the sketches beside the window so that everyone could read the notes in the morning light. The longer examples needed more room, but the words were easier to follow when each line ended within sight. ".repeat(3).trim();
 const fixture = `<!doctype html><html data-codex-window-type="electron"><head>
 <link rel="stylesheet" href="/native.css"><style>
-  #shell { width:1200px; margin:0 auto; container:app-shell-main-content / inline-size; }
+  #shell { width:1440px; margin:0 auto; container:app-shell-main-content / inline-size; --codex-chat-font-size:16px; }
   #prose, #composer { width:100%; }
   /* The native Markdown table styles live in a separate lazy-loaded chunk. */
   [data-markdown-table] { width:fit-content; min-width:100%; }
@@ -123,7 +123,7 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
 <div data-app-shell-main-content-top-fade class="relative flex min-h-0 flex-1 [--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)] @max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]">
   <div class="thread-scroll-container w-full">
     <div id="transcript" data-thread-user-message-navigation-content="true" class="relative flex flex-1 shrink-0 flex-col ${contentClasses}">
-      <div data-turn-transcript style="--codex-chat-font-size:16px">
+      <div data-turn-transcript>
         <div data-open><div data-transcript-key>
           <div class="flex flex-col items-end">
             <div data-user-message-bubble id="prompt" style="width:100%;max-width:var(--user-chat-width,70%)">
@@ -160,7 +160,7 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
       </div>
     </div>
   </div>
-  <div data-thread-scroll-footer="true" class="absolute inset-x-0 bottom-0"><div id="footer" data-pip-obstacle="thread-footer" class="relative z-10 flex flex-col ${contentClasses}"><div id="composer" data-codex-composer-root>Composer</div></div></div>
+  <div data-thread-scroll-footer="true" class="absolute inset-x-0 bottom-0"><div id="footer" data-pip-obstacle="thread-footer" class="relative z-10 flex flex-col ${contentClasses}"><div id="composer" data-codex-composer-root data-composer-placement="thread">Composer</div></div></div>
 </div>\`;
 window.render();
 window.measure = () => {
@@ -234,7 +234,7 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     assert.equal(readiness.measure, "function", "Fixture measurement must exist before measuring");
     assert.ok(readiness.nativeRules > 0, "The installed native stylesheet must have loaded before measuring");
     const before = await evaluate("measure()");
-    assert.equal(before.shell.width, 1200);
+    assert.equal(before.shell.width, 1440);
     assert.equal(before.transcript.width, 768, "Native electron 48rem transcript cap must apply");
     assert.equal(before.footer.width, 768, "Native footer must exercise the same descendant variable chain");
     // Run the real injector in its own process: an accidentally retained CDP
@@ -252,21 +252,25 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     assert.ok(child.methods.length >= 2 && child.methods.every((method) => method === "Runtime.evaluate"));
     assert.equal(child.closed, true);
     assert.equal(child.pending, 0);
+    const assertComposer = ({ composer, prose }) => {
+      assert.ok(Math.abs(composer.x - prose.x) < 1, "Composer must start at the reading column's left edge");
+      assert.ok(Math.abs(composer.right - prose.right) < 1, "Composer must end at the reading column's right edge");
+    };
     const assertColumns = (sample) => {
       const body = sample["message-body"];
-      // 53em at 19px = 1007 CSS px (about 1108 displayed at 110% zoom).
-      const width = Math.min(1007, body.width);
+      // 59.6em at 18px = 1072.8 CSS px. Chrome rounds fractional layout units.
+      const width = Math.min(1072.8, body.width);
       for (const id of [
         "reply", "summary-row", "activity", "heading", "prose", "list", "card", "actions",
         "table-block", "table-scroller", "table-wrapper", "table",
       ]) {
         const box = sample[id];
-        assert.equal(box.width, width, id + " must fit the reading column");
+        assert.ok(Math.abs(box.width - width) < 0.5, id + " must fit the reading column");
         assert.ok(Math.abs((box.x - body.x) - (body.right - box.right)) < 1, id + " must be centered");
       }
-      assert.equal(sample["list-text"].width, width, "Ordinary list text must fit the reading column");
+      assert.ok(Math.abs(sample["list-text"].width - width) < 0.5, "Ordinary list text must fit the reading column");
       const intro = sample["list-intro"], item = sample["mixed-item"];
-      assert.equal(intro.width, width, "A list paragraph must stay readable even when it precedes a wide block");
+      assert.ok(Math.abs(intro.width - width) < 0.5, "A list paragraph must stay readable even when it precedes a wide block");
       assert.ok(intro.x >= item.x && intro.right <= item.right, "The paragraph must remain inside its list item");
       for (const id of ["prompt", "short-prompt"]) {
         assert.ok(Math.abs(sample[id].right - sample.prose.right) < 1, id + " must end at the reading column edge");
@@ -279,25 +283,25 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     };
     const assertWide = (sample) => {
       assert.equal(sample.styles, 1);
-      assert.equal(sample.transcript.width, 1080, "Transcript must use 90% of its 1200px region");
-      assert.equal(sample.footer.width, 1080, "Composer footer must genuinely widen");
-      const innerWidth = 1080 - sample.paddingStart - sample.paddingEnd;
+      assert.equal(sample.transcript.width, 1296, "Transcript must use 90% of its 1440px region");
+      assert.equal(sample.footer.width, 1296, "The outer footer must keep the wider 90% layout");
+      const innerWidth = 1296 - sample.paddingStart - sample.paddingEnd;
       assert.equal(sample["message-body"].width, innerWidth);
-      assert.equal(sample.composer.width, 1080 - before.paddingStart - before.paddingEnd);
     };
     const after = await evaluate("measure()");
     assertWide(after);
     await t.test("mixed turns center activity, text and cards without constraining wide blocks", () => assertColumns(after));
-    await t.test("Codex uses 19px text and wraps complete lines at about 110 characters", async () => {
+    await t.test("composer shares the reading column edges in a roomy transcript", () => assertComposer(after));
+    await t.test("Codex uses 18px text and wraps complete lines at about 125 characters", async () => {
       for (const id of ["prose", "list-text", "user-prose", "short-prompt", "list-intro", "reply"]) {
         const { fontSize, lineHeight } = after[id];
-        assert.equal(fontSize, "19px", id + " must use the Codex chat font size");
-        assert.ok(Math.abs(parseFloat(lineHeight) / 19 - 1.65) < 0.001, id + " must use 1.65 line spacing");
+        assert.equal(fontSize, "18px", id + " must use the Codex chat font size");
+        assert.ok(Math.abs(parseFloat(lineHeight) / 18 - 1.65) < 0.001, id + " must use 1.65 line spacing");
         if (id === "prose" || id === "list-text") {
           const lengths = await evaluate(`fullLineLengths(${JSON.stringify(id)})`);
           assert.ok(lengths.length >= 3, id + " must actually wrap");
           const mean = lengths.reduce((sum, n) => sum + n, 0) / lengths.length;
-          assert.ok(mean >= 100 && mean <= 120, `${id}: expected roughly 110 characters per line; observed ${lengths}`);
+          assert.ok(mean >= 115 && mean <= 135, `${id}: expected roughly 125 characters per line; observed ${lengths}`);
           t.diagnostic(`${id}: ${lengths.join(", ")} characters on complete lines`);
         }
       }
@@ -305,6 +309,19 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         assert.equal(after[id].fontSize, before[id].fontSize, id + " must retain its native font size");
         assert.equal(after[id].lineHeight, before[id].lineHeight, id + " must retain its native line spacing");
       }
+    });
+    await t.test("larger chat text scales the reading column and composer together", async () => {
+      const larger = await evaluate(`(() => {
+        const shell = document.getElementById('shell');
+        shell.style.setProperty('--codex-chat-font-size', '20px');
+        const sample = measure();
+        shell.style.removeProperty('--codex-chat-font-size');
+        return sample;
+      })()`);
+      assert.equal(larger.prose.fontSize, "20px");
+      assert.equal(larger.prose.lineHeight, "33px");
+      assert.equal(Math.round(larger.prose.width), 1192);
+      assertComposer(larger);
     });
     await t.test("110% zoom scales the reading column without changing its measure", async () => {
       const zoomed = await evaluate(`(() => {
@@ -314,8 +331,9 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         shell.style.zoom = '';
         return sample;
       })()`);
-      assert.equal(Math.round(zoomed.prose.width), 1108);
+      assert.equal(Math.round(zoomed.prose.width), 1180);
       assert.equal(zoomed.table.width, zoomed.prose.width);
+      assertComposer(zoomed);
     });
     await t.test("dense tables center at intrinsic width, then wrap or scroll within the transcript", async () => {
       const { roomy, constrained, overflow, scrollLeft, transcriptOverflow } = await evaluate(`(() => {
@@ -325,25 +343,27 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         // Four breakable cells with a 1152px intrinsic width, independent of font metrics.
         const word = '<span style="display:inline-block;width:144px">Example</span>';
         row.innerHTML = ('<td>' + word + word + '</td>').repeat(4);
-        shell.style.width = '1440px';
         const roomy = measure();
-        shell.style.width = '';
+        shell.style.width = '1200px';
         const constrained = measure();
         row.style.whiteSpace = 'nowrap';
         document.getElementById('table-block').setAttribute('data-scrollable', '');
         const overflow = measure();
         scroller.scrollLeft = 50;
         const transcript = document.getElementById('transcript');
-        return { roomy, constrained, overflow, scrollLeft: scroller.scrollLeft,
+        const result = { roomy, constrained, overflow, scrollLeft: scroller.scrollLeft,
           transcriptOverflow: transcript.scrollWidth - transcript.clientWidth };
+        shell.style.width = '';
+        return result;
       })()`);
       assert.equal(roomy.table.width, 1152, "A dense table must expand just enough for its content");
       assert.ok(roomy.table.width > roomy.prose.width && roomy.table.width < roomy.code.width);
       assert.ok(Math.abs(roomy.table.x - roomy.code.x - (roomy.code.right - roomy.table.right)) < 1);
-      assert.equal(constrained.table.width, after.code.width, "Wrappable content must use all available space");
-      assert.equal(overflow["table-block"].width, after.code.width);
-      assert.equal(overflow["table-scroller"].width, after.code.width);
-      assert.equal(overflow["table-scroller"].x, after.code.x);
+      assert.equal(constrained.code.width, 1048);
+      assert.equal(constrained.table.width, constrained.code.width, "Wrappable content must use all available space");
+      assert.equal(overflow["table-block"].width, overflow.code.width);
+      assert.equal(overflow["table-scroller"].width, overflow.code.width);
+      assert.equal(overflow["table-scroller"].x, overflow.code.x);
       assert.ok(overflow.table.width > overflow["table-scroller"].width);
       assert.equal(scrollLeft, 50, "Unbreakable content must be scrollable within the table");
       assert.equal(transcriptOverflow, 0, "The transcript itself must never scroll horizontally");
@@ -352,12 +372,14 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     const navigated = await evaluate("measure()");
     assertWide(navigated);
     assertColumns(navigated);
+    assertComposer(navigated);
     const compact = await evaluate("document.querySelector('#shell').style.width='800px'; measure()");
     assert.equal(compact.transcript.width, 720, "The native compact container branch must also retain 90% width");
     assert.equal(compact.composer.width, 688);
     assert.equal(compact["message-body"].width, 688);
     assertColumns(compact);
-    await evaluate("document.querySelector('#shell').style.width='1200px'; true");
+    assertComposer(compact);
+    await evaluate("document.querySelector('#shell').style.width=''; true");
     await evaluate("document.querySelector('.thread-scroll-container').insertAdjacentHTML('beforeend','<aside id=summary data-pip-obstacle=thread-summary-panel>Summary</aside>'); true");
     const summary = await evaluate("measure()");
     assertWide(summary);
@@ -382,6 +404,11 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         return measure();
       })()`);
       const center = current.shell.x + (current.shell.width - 316) / 2;
+      assert.equal(current.paddingStart, before.paddingStart);
+      assert.equal(current.paddingEnd, before.paddingEnd);
+      assert.equal(current.composer.width, current.footer.width - before.paddingStart - before.paddingEnd,
+        "The panel must leave the footer's native padding intact");
+      assertComposer(current);
       for (const id of ["prose", "activity", "table", "composer"]) {
         const box = current[id];
         assert.ok(Math.abs(box.x + box.width / 2 - center) < 1, id + " must not shift twice");
@@ -394,6 +421,7 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       })()`);
       assert.equal(closed.prose.width, after.prose.width);
       assert.equal(closed.prose.x, after.prose.x);
+      assertComposer(closed);
     });
     const reloadFinished = nextCdpEvent(renderer, "Page.loadEventFired");
     await Promise.all([reloadFinished, renderer.send("Page.reload")]);
