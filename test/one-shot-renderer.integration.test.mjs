@@ -111,15 +111,38 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
 <div data-app-shell-main-content-top-fade class="relative flex min-h-0 flex-1 [--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)] @max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]">
   <div class="thread-scroll-container w-full">
     <div id="transcript" data-thread-user-message-navigation-content="true" class="relative flex flex-1 shrink-0 flex-col ${contentClasses}">
-      <div data-markdown-text-tone="user-message"><p id="user-prose">Can you explain the table?</p></div>
-      <div id="message-body" data-markdown-text-style="assistant-message">
-        <p id="prose">${sampleText}</p>
-        <ul><li id="list-text">${sampleText}</li></ul>
-        <pre id="code"><code>const columns = records.map(record => record.id);</code></pre>
-        <ul><li><p id="list-intro">An example inside a list:</p><pre id="list-code"><code>return columns;</code></pre></li></ul>
-        <div id="table-scroller"><div id="table-block" data-markdown-table="true" class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
-          <div id="table-wrapper" class="w-fit"><table id="table"><tbody><tr><td>First</td><td>Second</td></tr></tbody></table></div>
+      <div data-turn-transcript style="--codex-chat-font-size:16px">
+        <div data-open><div data-transcript-key>
+          <div class="flex flex-col items-end">
+            <div data-user-message-bubble id="prompt" style="width:100%;max-width:var(--user-chat-width,70%)">
+              <div data-markdown-text-tone="user-message"><p id="user-prose">${sampleText}</p></div>
+            </div>
+            <div data-user-message-bubble id="short-prompt">Yes</div>
+          </div>
         </div></div>
+        <div data-open><div data-turn-summary-slot data-turn-section id="summary-row">Worked for a minute</div></div>
+        <div data-turn-activity-window data-open><div data-history-section data-open>
+          <div data-transcript-key><div id="activity" class="w-full">Ran commands</div></div>
+          <div data-transcript-key><div data-markdown-text-style="assistant-message"><p id="reply">Short reply</p></div></div>
+        </div></div>
+        <div data-open><div data-transcript-key data-turn-response><div data-final-response class="flex flex-col">
+          <div id="message-body" data-markdown-text-style="assistant-message">
+            <h2 id="heading" style="font-size:22px">Details</h2>
+            <p id="prose">${sampleText}</p>
+            <ul id="list"><li id="list-text">${sampleText}</li></ul>
+            <pre id="code"><code>const columns = records.map(record => record.id);</code></pre>
+            <ul><li id="mixed-item"><p id="list-intro">An example inside a list:</p><pre id="list-code"><code>return columns;</code></pre></li></ul>
+          </div>
+          <div id="table-scroller"><div id="table-block" data-markdown-table="true" class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
+            <div id="table-wrapper" class="w-fit"><table id="table"><tbody><tr><td><p id="cell-text">First</p></td><td>Second</td></tr></tbody></table></div>
+          </div></div>
+          <div class="mt-3"><div class="flex w-full flex-col gap-3">
+            <div id="card">Browser result after a table</div>
+            <div><diffs-container id="review" style="display:block">Review</diffs-container></div>
+          </div></div>
+          <div class="turn-action-controls flex" id="actions">Copy response</div>
+        </div></div></div>
+        <div data-open><div data-transcript-key><div data-inline-file-diff-review-viewport id="file-diff">Changes</div></div></div>
       </div>
     </div>
   </div>
@@ -127,9 +150,18 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
 </div>\`;
 window.render();
 window.measure = () => {
-  const rect = id => { const r=document.getElementById(id).getBoundingClientRect(); return {width:r.width,right:r.right,x:r.x}; };
+  const measureElement = el => {
+    const {width, right, x} = el.getBoundingClientRect();
+    const {fontSize, lineHeight} = getComputedStyle(el);
+    return [el.id, {width, right, x, fontSize, lineHeight}];
+  };
   const style = getComputedStyle(document.getElementById('transcript'));
-  return { shell:rect('shell'), transcript:rect('transcript'), message:rect('message-body'), prose:rect('prose'), list:rect('list-text'), footer:rect('footer'), composer:rect('composer'), code:rect('code'), tableBlock:rect('table-block'), tableWrapper:rect('table-wrapper'), table:rect('table'), paddingStart:parseFloat(style.paddingInlineStart), paddingEnd:parseFloat(style.paddingInlineEnd), styles:document.querySelectorAll('#local-codex-full-width-style-v1').length, summary:document.getElementById('summary') ? rect('summary') : null };
+  return {
+    ...Object.fromEntries([...document.querySelectorAll('#shell, #shell [id]')].map(measureElement)),
+    paddingStart:parseFloat(style.paddingInlineStart),
+    paddingEnd:parseFloat(style.paddingInlineEnd),
+    styles:document.querySelectorAll('#local-codex-full-width-style-v1').length,
+  };
 };
 // Count characters on rendered lines, excluding the partial last line.
 window.fullLineLengths = id => {
@@ -206,54 +238,114 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     assert.ok(child.methods.length >= 2 && child.methods.every((method) => method === "Runtime.evaluate"));
     assert.equal(child.closed, true);
     assert.equal(child.pending, 0);
+    const assertColumns = (sample) => {
+      const body = sample["message-body"];
+      // 53em at 19px = 1007 CSS px (about 1108 displayed at 110% zoom).
+      const width = Math.min(1007, body.width);
+      for (const id of ["reply", "summary-row", "activity", "heading", "prose", "list", "card", "actions"]) {
+        const box = sample[id];
+        assert.equal(box.width, width, id + " must fit the reading column");
+        assert.ok(Math.abs((box.x - body.x) - (body.right - box.right)) < 1, id + " must be centered");
+      }
+      assert.equal(sample["list-text"].width, width, "Ordinary list text must fit the reading column");
+      const intro = sample["list-intro"], item = sample["mixed-item"];
+      assert.equal(intro.width, width, "A list paragraph must stay readable even when it precedes a wide block");
+      assert.ok(intro.x >= item.x && intro.right <= item.right, "The paragraph must remain inside its list item");
+      for (const id of ["prompt", "short-prompt"]) {
+        assert.ok(Math.abs(sample[id].right - sample.prose.right) < 1, id + " must end at the reading column edge");
+      }
+      assert.ok(Math.abs(sample.prompt.width - width * 0.84) < 1, "Long prompts must use 84% of the column");
+      assert.ok(sample["short-prompt"].width < sample.prompt.width, "Short prompts must stay compact");
+      for (const id of ["code", "list-code", "table-block", "table-wrapper", "table", "review", "file-diff"]) {
+        assert.ok(Math.abs(sample[id].width - body.width) < 1, id + " must fill the inner transcript");
+      }
+    };
     const assertWide = (sample) => {
       assert.equal(sample.styles, 1);
       assert.equal(sample.transcript.width, 1080, "Transcript must use 90% of its 1200px region");
       assert.equal(sample.footer.width, 1080, "Composer footer must genuinely widen");
       const innerWidth = 1080 - sample.paddingStart - sample.paddingEnd;
-      assert.equal(sample.message.width, innerWidth);
-      assert.equal(sample.code.width, innerWidth, "Code must remain as wide as the message body");
+      assert.equal(sample["message-body"].width, innerWidth);
       assert.equal(sample.composer.width, 1080 - before.paddingStart - before.paddingEnd);
-      for (const rectangle of [sample.tableBlock, sample.tableWrapper, sample.table]) {
-        assert.ok(Math.abs(rectangle.width - innerWidth) < 1, "Every table layer must fill the inner transcript region");
-      }
     };
     const after = await evaluate("measure()");
     assertWide(after);
-    await t.test("ordinary English prose and list items wrap at about 100 characters per line", async () => {
-      for (const id of ["prose", "list-text", "user-prose", "list-intro"]) {
-        const { width, font, leading } = await evaluate(`(() => {
-          const el = document.getElementById(${JSON.stringify(id)}), style = getComputedStyle(el);
-          return { width: el.getBoundingClientRect().width, font: parseFloat(style.fontSize), leading: parseFloat(style.lineHeight) };
-        })()`);
-        assert.equal(width, 48 * font, id + " must be capped at 48em");
-        assert.ok(Math.abs(leading / font - 1.8) < 0.001, id + " must use 1.8 line spacing");
+    await t.test("mixed turns center activity, text and cards without constraining wide blocks", () => assertColumns(after));
+    await t.test("Codex uses 19px text and wraps complete lines at about 110 characters", async () => {
+      for (const id of ["prose", "list-text", "user-prose", "short-prompt", "list-intro", "reply"]) {
+        const { fontSize, lineHeight } = after[id];
+        assert.equal(fontSize, "19px", id + " must use the Codex chat font size");
+        assert.ok(Math.abs(parseFloat(lineHeight) / 19 - 1.65) < 0.001, id + " must use 1.65 line spacing");
         if (id === "prose" || id === "list-text") {
           const lengths = await evaluate(`fullLineLengths(${JSON.stringify(id)})`);
           assert.ok(lengths.length >= 3, id + " must actually wrap");
           const mean = lengths.reduce((sum, n) => sum + n, 0) / lengths.length;
-          assert.ok(mean >= 85 && mean <= 115, `${id}: expected roughly 100 characters per line; observed ${lengths}`);
+          assert.ok(mean >= 100 && mean <= 120, `${id}: expected roughly 110 characters per line; observed ${lengths}`);
           t.diagnostic(`${id}: ${lengths.join(", ")} characters on complete lines`);
         }
       }
-      assert.ok((await evaluate("document.getElementById('list-code').getBoundingClientRect().width")) > 900,
-        "Capping list text must not also cap a code block in the same item");
+      for (const id of ["heading", "code", "list-code", "cell-text", "review", "composer"]) {
+        assert.equal(after[id].fontSize, before[id].fontSize, id + " must retain its native font size");
+        assert.equal(after[id].lineHeight, before[id].lineHeight, id + " must retain its native line spacing");
+      }
+    });
+    await t.test("110% zoom scales the reading column without changing its measure", async () => {
+      const zoomed = await evaluate(`(() => {
+        const shell = document.getElementById('shell');
+        shell.style.zoom = '110%';
+        const sample = measure();
+        shell.style.zoom = '';
+        return sample;
+      })()`);
+      assert.equal(Math.round(zoomed.prose.width), 1108);
     });
     await evaluate("history.pushState({}, '', '/another-chat'); render(); document.body.style.setProperty('--thread-content-max-width','40rem'); document.body.style.setProperty('--composer-adjacent-max-width','40rem'); true");
-    assertWide(await evaluate("measure()"));
+    const navigated = await evaluate("measure()");
+    assertWide(navigated);
+    assertColumns(navigated);
     const compact = await evaluate("document.querySelector('#shell').style.width='800px'; measure()");
     assert.equal(compact.transcript.width, 720, "The native compact container branch must also retain 90% width");
     assert.equal(compact.composer.width, 688);
-    assert.equal(compact.table.width, 688);
-    assert.equal(compact.code.width, 688);
-    assert.equal(compact.prose.width, compact.message.width, "Prose must shrink with its available width");
-    assert.ok(compact.list.width <= compact.message.width && compact.list.width < after.list.width);
+    assert.equal(compact["message-body"].width, 688);
+    assertColumns(compact);
     await evaluate("document.querySelector('#shell').style.width='1200px'; true");
     await evaluate("document.querySelector('.thread-scroll-container').insertAdjacentHTML('beforeend','<aside id=summary data-pip-obstacle=thread-summary-panel>Summary</aside>'); true");
     const summary = await evaluate("measure()");
     assertWide(summary);
+    assertColumns(summary);
     assert.equal(summary.paddingEnd, 316);
     assert.ok(summary.table.right <= summary.summary.x, "Table and prose must avoid the native 300px summary obstacle");
+    await t.test("only the active chat's inline panel shifts its reading column", async () => {
+      // Recent builds shift two outer wrappers; inactive chats can remain mounted.
+      const current = await evaluate(`(() => {
+        render();
+        const scroll = document.querySelector('.thread-scroll-container');
+        const root = document.createElement('div');
+        root.setAttribute('data-request-input-activity-root', '');
+        scroll.before(root);
+        root.append(scroll);
+        scroll.append(document.querySelector('[data-thread-scroll-footer]'));
+        const column = document.createElement('div');
+        column.append(document.getElementById('transcript'));
+        scroll.prepend(column);
+        for (const wrapper of scroll.children) wrapper.style.translate = '-154px';
+        root.insertAdjacentHTML('afterend', '<aside class="absolute"><div id="summary" data-pip-obstacle="thread-summary-panel"></div></aside>');
+        return measure();
+      })()`);
+      const center = current.shell.x + (current.shell.width - 316) / 2;
+      for (const id of ["prose", "activity", "table", "composer"]) {
+        const box = current[id];
+        assert.ok(Math.abs(box.x + box.width / 2 - center) < 1, id + " must not shift twice");
+      }
+      const closed = await evaluate(`(() => {
+        document.getElementById('summary').parentElement.remove();
+        for (const el of document.querySelector('.thread-scroll-container').children) el.style.translate = '';
+        document.body.insertAdjacentHTML('beforeend', '<section hidden><div data-request-input-activity-root></div><aside><div data-pip-obstacle="thread-summary-panel"></div></aside></section>');
+        return measure();
+      })()`);
+      assert.equal(closed.prose.width, after.prose.width);
+      assert.equal(closed.prose.x, after.prose.x);
+    });
     const reloadFinished = nextCdpEvent(renderer, "Page.loadEventFired");
     await Promise.all([reloadFinished, renderer.send("Page.reload")]);
     const reloaded = await evaluate("measure()");

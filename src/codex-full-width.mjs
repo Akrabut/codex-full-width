@@ -168,11 +168,57 @@ export const FULL_WIDTH_CSS = `
 ) :is(p, li):not(:where(table *, pre *, [data-diff-view] *)),
 :root[data-codex-window-type="electron"] .messaging-root .message-text:not(.big-emoji)
   [data-fitted-message-text]:not([data-markdown-text-style]) {
-  line-height: 1.8;
+  /* Avoid narrowing wide blocks or passing prose line spacing into code inside a list. */
+  &:not(:has(div, pre, table, figure, img, video, canvas, iframe, details, [data-diff-view], diffs-container)) {
+    line-height: var(--codex-reading-leading, 1.8);
+    max-inline-size: min(100%, var(--codex-reading-width, 48em));
+  }
+}
 
-  /* A list item or paragraph can also wrap a wide block. Leave that block room. */
-  &:not(:has(div, pre, table, figure, img, video, canvas, iframe, details, [data-diff-view])) {
-    max-inline-size: min(100%, 48em);
+/* Center whole Codex rows so tool cards, replies, and prompts share one column.
+   Mixed replies keep their wide blocks; center their ordinary Markdown separately. */
+:root[data-codex-window-type="electron"] .thread-scroll-container [data-turn-transcript] {
+  --codex-reading-font: max(19px, var(--codex-chat-font-size, 1rem));
+  --codex-reading-width: calc(53 * var(--codex-reading-font));
+  --codex-reading-leading: 1.65;
+
+  /* Preserve the app's heading hierarchy and the native metrics of embedded tools. */
+  & :is([data-markdown-text-style="assistant-message"], [data-markdown-text-tone="user-message"]) {
+    & :is(p, li):not(:where(table *, pre *, [data-diff-view] *)):not(:has(
+      pre, table, [data-code-block], [data-diff-view], diffs-container, [data-inline-file-diff-review-viewport]
+    )) {
+      font-size: var(--codex-reading-font);
+    }
+
+    & > :is(h1, h2, h3, h4, h5, h6) {
+      --markdown-font-size: var(--codex-reading-font);
+    }
+  }
+
+  /* Plain and quoted prompts also have their own text-size and line-count wrappers. */
+  & [data-user-message-bubble], & [data-user-message-bubble] div.text-size-chat {
+    font-size: var(--codex-reading-font);
+    line-height: var(--codex-reading-leading);
+  }
+
+  & :is(
+    [data-transcript-key], [data-turn-section], [data-turn-summary-slot],
+    [data-final-response] > .turn-action-controls,
+    [data-final-response] > .mt-3 > .flex.flex-col > :is(div, button, a):not(
+      [data-inline-file-diff-review-viewport], [data-diff-view], [data-code-block], [data-markdown-table]
+    ),
+    [data-markdown-text-style="assistant-message"] > :is(p, ul, ol, blockquote, hr, h1, h2, h3, h4, h5, h6)
+  ):not(:has(
+    pre, table, [data-code-block], [data-code-block-source], [data-markdown-table],
+    [data-diff-view], diffs-container, [data-inline-file-diff-review-viewport]
+  )) {
+    inline-size: 100%;
+    max-inline-size: min(100%, var(--codex-reading-width));
+    margin-inline: auto;
+  }
+
+  & [data-user-message-bubble] {
+    --user-chat-width: 84%;
   }
 }
 
@@ -202,27 +248,23 @@ export const FULL_WIDTH_CSS = `
   background-color: var(--color-token-main-surface-primary) !important;
 }
 
-:root[data-codex-window-type="electron"] body:has(
-    [data-pip-obstacle="thread-summary-panel"]
-  ),
-:root[data-codex-window-type="electron"] body:has(
-    [data-slot="popover-content"][data-state="open"]
-      [data-slot^="thread-summary-panel-"]
-  ) {
+/* Reserve the inline panel once, on the transcript and footer of its own chat. */
+:root[data-codex-window-type="electron"] :is(
+  [data-request-input-activity-root]:has(~ * [data-pip-obstacle="thread-summary-panel"]),
+  /* ChatGPT wraps the thread, but its floating Outputs/Sources panel sits beside the wrapper. */
+  .contents:has(~ .absolute [data-pip-obstacle="thread-summary-panel"]) > [data-request-input-activity-root],
+  /* Earlier builds place the summary outside the thread layout. */
+  body:not(:has([data-request-input-activity-root])):has(
+    [data-pip-obstacle="thread-summary-panel"],
+    [data-slot="popover-content"][data-state="open"] [data-slot^="thread-summary-panel-"]
+  )
+) .thread-scroll-container > div {
   --codex-summary-panel-reserve: 316px !important;
-}
-
-:root[data-codex-window-type="electron"] body:has(
-    [data-pip-obstacle="thread-summary-panel"]
-  ) .thread-scroll-container > div,
-:root[data-codex-window-type="electron"] body:has(
-    [data-slot="popover-content"][data-state="open"]
-      [data-slot^="thread-summary-panel-"]
-  ) .thread-scroll-container > div {
   --thread-wide-block-inline-shift: 0px !important;
   box-sizing: border-box !important;
   padding-inline-start: 0 !important;
   padding-inline-end: var(--codex-summary-panel-reserve) !important;
+  translate: none !important;
   transform: none !important;
 }
 

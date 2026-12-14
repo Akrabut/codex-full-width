@@ -64,10 +64,11 @@ plus native content padding. Do not turn it into a global `100vw` override.
 Markdown table blocks, their wrappers, and tables fill the inner content
 region. Diagrams and media keep native wide-block limits.
 
-Only conversation prose gets a separate 48em cap and 1.8× line height. The
-cap approximates 100 characters of English, not 100 fixed-width columns.
-Keep the cap off shared message containers: tables, code, and diffs can also
-appear inside list items.
+Codex uses the larger of 19px and the configured chat font size, with a
+1.65× line height for message text. The 53em reading column is 1,007 CSS px
+at 19px (about 1,108 displayed at 110% zoom). Center regular rows as a unit.
+For mixed replies, center only their text and cards: tables, code, and diffs
+can also appear inside list items. Dot uses a separate 48em / 1.8× fallback.
 
 If intentionally changing the 90% policy, update both CSS variables in
 `FULL_WIDTH_CSS`, the hard-coded `90%` comparisons in
@@ -75,8 +76,9 @@ If intentionally changing the 90% policy, update both CSS variables in
 geometry assertions. Changing only the two CSS declarations makes the launcher
 reject its own width probe. Revalidate gutters, composer, tables, and panels.
 
-When the recognized summary panel is open, the stylesheet reserves 316px at
-the transcript's inline end and clears the table's native shift. It also
+When an inline summary panel is open, reserve 316px once on that chat's
+transcript and footer, clearing the native shift. Inactive mounted chats
+must not move the current column. The stylesheet also
 uncaps the recognized 320px title descendant and makes the semantic app header
 opaque. These selectors and dimensions depend on private DOM/CSS internals;
 they are candidates for breakage after every app update.
