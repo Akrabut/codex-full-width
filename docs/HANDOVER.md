@@ -61,8 +61,10 @@ can prevent rollback. The app is not automatically terminated on failure.
 The body sets conversation and adjacent-composer maximum-width variables to
 `90% !important`. That preserves 5% outer gutters within the available region,
 plus native content padding. Do not turn it into a global `100vw` override.
-Markdown table blocks, their wrappers, and tables fill the inner content
-region. Diagrams and media keep native wide-block limits.
+Center the Markdown table block and let its intrinsic width grow from the
+reading column to the full inner transcript width. The wrapper and table fill
+that block. Keep any overflow inside the native horizontal scroller. Diagrams
+and media keep native wide-block limits.
 
 Codex uses the larger of 19px and the configured chat font size, with a
 1.65× line height for message text. The 53em reading column is 1,007 CSS px
@@ -105,10 +107,10 @@ agreement if it would interrupt work.
    passes `codesign --verify --deep --strict /Applications/ChatGPT.app`.
 3. Fully quit with `Cmd-Q`, launch **Codex Full Width**, and check the success
    JSON in `launcher.log`. Check no helper/watcher remains after injection.
-4. Use non-sensitive sample content: a paragraph and a six-column Markdown
-   table with ten rows. Check actual prose, table block/wrapper/cells, and
-   composer widths at both wide and narrow window sizes. Tables should fill
-   the inner content region, not escape it.
+4. Use non-sensitive samples: a paragraph, a short comparison table, and a
+   dense table. At wide and narrow window sizes, check the short table's edges
+   against the paragraph and the dense table's bounds against the transcript.
+   Check that any sideways scrolling is local to the table, not the chat.
 5. Open/close the summary panel. Check prose and tables do not overlap it.
    Scroll under the header and check it remains opaque. Open a task with a
    long title and check the intended title cap is removed without broken controls.

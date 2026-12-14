@@ -9,7 +9,11 @@ column. Message text uses at least 19px with 1.65× line spacing. The column
 wraps at 53em (roughly 110 English characters) or sooner in narrow windows.
 Your prompts align to the right edge and use up to 84% of the column.
 
-Code, diffs, tables, and the input box keep the wider 90% layout, with native
+Simple Markdown tables line up with the text. Tables with more content
+expand only as far as needed, up to the available transcript width. If the
+columns still can't fit, you can scroll sideways inside the table.
+
+Code, diffs, and the input box keep the wider 90% layout, with native
 padding. The stylesheet also makes room for the active chat's summary panel,
 removes a narrow task-title cap, and gives the fixed header an opaque
 background. Dot keeps its separate 48em prose cap and 1.8× line spacing.

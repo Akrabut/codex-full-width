@@ -103,7 +103,19 @@ const sampleText = "We set the sketches beside the window so that everyone could
 const fixture = `<!doctype html><html data-codex-window-type="electron"><head>
 <link rel="stylesheet" href="/native.css"><style>
   #shell { width:1200px; margin:0 auto; container:app-shell-main-content / inline-size; }
-  #prose, #composer { width:100%; } #table-scroller { width:100%; overflow-x:auto; }
+  #prose, #composer { width:100%; }
+  /* The native Markdown table styles live in a separate lazy-loaded chunk. */
+  [data-markdown-table] { width:fit-content; min-width:100%; }
+  [data-horizontal-scroll] { display:flex; overflow-x:auto; }
+  [data-horizontal-scroll] > div, [data-horizontal-scroll] table { width:fit-content; min-width:100%; flex-shrink:0; }
+  [data-wide-block][data-scrollable] {
+    --markdown-table-gutter:24px; --markdown-table-panel-gutter:12px;
+    box-sizing:content-box; width:100%; margin-inline:calc(-1 * var(--markdown-table-panel-gutter));
+    padding-inline:var(--markdown-table-panel-gutter);
+  }
+  [data-wide-block][data-scrollable] > [data-horizontal-scroll] {
+    margin-inline:inherit; margin-left:calc(-1 * var(--markdown-table-gutter)); padding-left:var(--markdown-table-gutter);
+  }
   #summary { position:absolute; top:0; right:0; width:300px; height:200px; }
   .thread-scroll-container { position:relative; }
 </style></head><body><main id="shell"></main><script>
@@ -133,9 +145,11 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
             <pre id="code"><code>const columns = records.map(record => record.id);</code></pre>
             <ul><li id="mixed-item"><p id="list-intro">An example inside a list:</p><pre id="list-code"><code>return columns;</code></pre></li></ul>
           </div>
-          <div id="table-scroller"><div id="table-block" data-markdown-table="true" class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
-            <div id="table-wrapper" class="w-fit"><table id="table"><tbody><tr><td><p id="cell-text">First</p></td><td>Second</td></tr></tbody></table></div>
-          </div></div>
+          <div id="table-block" data-markdown-table="true" data-wide-block class="[--thread-content-max-width:48rem] max-w-(--thread-content-max-width) mx-auto w-full">
+            <div id="table-scroller" data-horizontal-scroll="true">
+              <div id="table-wrapper"><table id="table"><tbody><tr><td><p id="cell-text">First</p></td><td>Second</td></tr></tbody></table></div>
+            </div>
+          </div>
           <div class="mt-3"><div class="flex w-full flex-col gap-3">
             <div id="card">Browser result after a table</div>
             <div><diffs-container id="review" style="display:block">Review</diffs-container></div>
@@ -242,7 +256,10 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       const body = sample["message-body"];
       // 53em at 19px = 1007 CSS px (about 1108 displayed at 110% zoom).
       const width = Math.min(1007, body.width);
-      for (const id of ["reply", "summary-row", "activity", "heading", "prose", "list", "card", "actions"]) {
+      for (const id of [
+        "reply", "summary-row", "activity", "heading", "prose", "list", "card", "actions",
+        "table-block", "table-scroller", "table-wrapper", "table",
+      ]) {
         const box = sample[id];
         assert.equal(box.width, width, id + " must fit the reading column");
         assert.ok(Math.abs((box.x - body.x) - (body.right - box.right)) < 1, id + " must be centered");
@@ -256,7 +273,7 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       }
       assert.ok(Math.abs(sample.prompt.width - width * 0.84) < 1, "Long prompts must use 84% of the column");
       assert.ok(sample["short-prompt"].width < sample.prompt.width, "Short prompts must stay compact");
-      for (const id of ["code", "list-code", "table-block", "table-wrapper", "table", "review", "file-diff"]) {
+      for (const id of ["code", "list-code", "review", "file-diff"]) {
         assert.ok(Math.abs(sample[id].width - body.width) < 1, id + " must fill the inner transcript");
       }
     };
@@ -298,6 +315,38 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         return sample;
       })()`);
       assert.equal(Math.round(zoomed.prose.width), 1108);
+      assert.equal(zoomed.table.width, zoomed.prose.width);
+    });
+    await t.test("dense tables center at intrinsic width, then wrap or scroll within the transcript", async () => {
+      const { roomy, constrained, overflow, scrollLeft, transcriptOverflow } = await evaluate(`(() => {
+        const shell = document.getElementById('shell');
+        const row = document.querySelector('#table tr');
+        const scroller = document.getElementById('table-scroller');
+        // Four breakable cells with a 1152px intrinsic width, independent of font metrics.
+        const word = '<span style="display:inline-block;width:144px">Example</span>';
+        row.innerHTML = ('<td>' + word + word + '</td>').repeat(4);
+        shell.style.width = '1440px';
+        const roomy = measure();
+        shell.style.width = '';
+        const constrained = measure();
+        row.style.whiteSpace = 'nowrap';
+        document.getElementById('table-block').setAttribute('data-scrollable', '');
+        const overflow = measure();
+        scroller.scrollLeft = 50;
+        const transcript = document.getElementById('transcript');
+        return { roomy, constrained, overflow, scrollLeft: scroller.scrollLeft,
+          transcriptOverflow: transcript.scrollWidth - transcript.clientWidth };
+      })()`);
+      assert.equal(roomy.table.width, 1152, "A dense table must expand just enough for its content");
+      assert.ok(roomy.table.width > roomy.prose.width && roomy.table.width < roomy.code.width);
+      assert.ok(Math.abs(roomy.table.x - roomy.code.x - (roomy.code.right - roomy.table.right)) < 1);
+      assert.equal(constrained.table.width, after.code.width, "Wrappable content must use all available space");
+      assert.equal(overflow["table-block"].width, after.code.width);
+      assert.equal(overflow["table-scroller"].width, after.code.width);
+      assert.equal(overflow["table-scroller"].x, after.code.x);
+      assert.ok(overflow.table.width > overflow["table-scroller"].width);
+      assert.equal(scrollLeft, 50, "Unbreakable content must be scrollable within the table");
+      assert.equal(transcriptOverflow, 0, "The transcript itself must never scroll horizontally");
     });
     await evaluate("history.pushState({}, '', '/another-chat'); render(); document.body.style.setProperty('--thread-content-max-width','40rem'); document.body.style.setProperty('--composer-adjacent-max-width','40rem'); true");
     const navigated = await evaluate("measure()");

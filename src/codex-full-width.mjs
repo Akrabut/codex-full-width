@@ -222,11 +222,16 @@ export const FULL_WIDTH_CSS = `
   }
 }
 
-:root[data-codex-window-type="electron"]
-  [data-markdown-table="true"] {
+/* Keep short tables aligned with prose. Let wider tables grow to their
+   intrinsic width, then leave any overflow to the app's table scroller. */
+:root[data-codex-window-type="electron"] [data-markdown-table="true"] {
   --thread-content-max-width: 100% !important;
-  width: 100% !important;
-  margin-inline: 0 !important;
+  --markdown-table-gutter: 0px !important;
+  --markdown-table-panel-gutter: 0px !important;
+  width: fit-content !important;
+  min-width: min(100%, var(--codex-reading-width, 48em)) !important;
+  max-width: 100% !important;
+  margin-inline: auto !important;
   transform: none !important;
 }
 

@@ -39,9 +39,10 @@ user's working app or uninstall their launcher without agreement.
   failed probe, and rollback/disconnection.
 - Keep the helper one-shot. Do not add watchers, app signals, reload hooks,
   broad debugging origins, or silently attach to an existing process.
-- Preserve 90% chat/composer width and full inner-width tables. Validate actual
-  geometry, not just the presence of CSS text. Check narrow layouts, summary
-  panels, fixed headers, and long task titles.
+- Preserve 90% chat/composer width. Check that simple tables align with prose,
+  dense tables can expand, and any horizontal scrolling stays inside the table.
+  Validate actual geometry at narrow widths and with the summary panel open.
+  Check fixed headers and long task titles.
 - Do not modify the official bundle or include its proprietary files, icons,
   extracted stylesheet, or archive contents in a change or release.
   Tests may read the user's local installation without committing those assets.
