@@ -161,6 +161,13 @@ export const FULL_WIDTH_CSS = `
   --composer-adjacent-max-width: 90% !important;
 }
 
+/* The app shifts the transcript column left with the individual translate
+   property (not transform) to re-center its narrow default column. At 90% width
+   that shift pushes text under the open sidebar, so cancel it. */
+:root[data-codex-window-type="electron"] .thread-scroll-container > div {
+  translate: none !important;
+}
+
 /* Limit reading width on text itself, not on the transcript or the composer. */
 :root[data-codex-window-type="electron"] :is(
   .thread-scroll-container :is([data-markdown-text-style="assistant-message"], [data-markdown-text-tone="user-message"]),
