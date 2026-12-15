@@ -237,6 +237,13 @@ export const FULL_WIDTH_CSS = `
   & [data-user-message-bubble] {
     --user-chat-width: 84%;
   }
+
+  /* In mixed replies the card frame can be wider than its rows. Respect
+     tighter app limits (e.g. sign-in cards) and leave other surfaces alone. */
+  & [class*="--resource-card-max-width"] {
+    max-inline-size: min(100%, var(--codex-reading-width), var(--resource-card-max-width, 100%));
+    margin-inline: auto;
+  }
 }
 
 /* Keep short tables aligned with prose. Let wider tables grow to their

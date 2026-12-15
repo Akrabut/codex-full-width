@@ -100,6 +100,13 @@ async function installedStylesheet() {
 // Electron leaves expanded/compact variables undefined: preserve `inherit`.
 const contentClasses = "[--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] [--thread-body-max-width:calc(var(--thread-content-max-width)+var(--thread-body-inline-padding,0px)*2)] mx-auto w-full max-w-(--thread-body-max-width) px-[var(--thread-body-inline-padding,var(--padding-toolbar))]";
 const sampleText = "We set the sketches beside the window so that everyone could read the notes in the morning light. The longer examples needed more room, but the words were easier to follow when each line ended within sight. ".repeat(3).trim();
+const resourceCard = (id) => `
+  <div class="mt-3">
+    <div id="${id}" class="flex flex-col max-w-[min(100%,var(--resource-card-max-width,100%))]">
+      <div id="${id}-title">Shared document</div>
+      <button id="${id}-action">Open document</button>
+    </div>
+  </div>`;
 const fixture = `<!doctype html><html data-codex-window-type="electron"><head>
 <link rel="stylesheet" href="/native.css"><style>
   #shell { width:1440px; margin:0 auto; container:app-shell-main-content / inline-size; --codex-chat-font-size:16px; }
@@ -150,6 +157,8 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
               <div id="table-wrapper"><table id="table"><tbody><tr><td><p id="cell-text">First</p></td><td>Second</td></tr></tbody></table></div>
             </div>
           </div>
+          ${resourceCard("resource-card")}
+          <div style="--resource-card-max-width:320px">${resourceCard("compact-card")}</div>
           <div class="mt-3"><div class="flex w-full flex-col gap-3">
             <div id="card">Browser result after a table</div>
             <div><diffs-container id="review" style="display:block">Review</diffs-container></div>
@@ -161,7 +170,8 @@ window.render = () => document.querySelector('#shell').innerHTML = \`
     </div>
   </div>
   <div data-thread-scroll-footer="true" class="absolute inset-x-0 bottom-0"><div id="footer" data-pip-obstacle="thread-footer" class="relative z-10 flex flex-col ${contentClasses}"><div id="composer" data-codex-composer-root data-composer-placement="thread">Composer</div></div></div>
-</div>\`;
+</div>
+<aside data-final-response>${resourceCard("detached-card")}</aside>\`;
 window.render();
 window.measure = () => {
   const measureElement = el => {
@@ -256,6 +266,17 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.ok(Math.abs(composer.x - prose.x) < 1, "Composer must start at the reading column's left edge");
       assert.ok(Math.abs(composer.right - prose.right) < 1, "Composer must end at the reading column's right edge");
     };
+    const assertResourceCard = (sample) => {
+      const card = sample["resource-card"];
+      for (const edge of ["x", "right"]) {
+        assert.ok(Math.abs(card[edge] - sample.prose[edge]) < 1,
+          `Resource card ${edge} (${card[edge]}) must match prose (${sample.prose[edge]})`);
+      }
+      for (const id of ["resource-card-title", "resource-card-action"]) {
+        const row = sample[id];
+        assert.ok(row.width > 0 && row.x >= card.x && row.right <= card.right, id + " must stay inside the card");
+      }
+    };
     const assertColumns = (sample) => {
       const body = sample["message-body"];
       // 59.6em at 18px = 1072.8 CSS px. Chrome rounds fractional layout units.
@@ -291,6 +312,13 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     const after = await evaluate("measure()");
     assertWide(after);
     await t.test("mixed turns center activity, text and cards without constraining wide blocks", () => assertColumns(after));
+    await t.test("a shared resource card aligns its outer edges with prose and a simple table in a mixed reply", () => {
+      assertResourceCard(after);
+      assert.ok(Math.abs(after["resource-card"].x - after.table.x) < 1);
+      assert.ok(Math.abs(after["resource-card"].right - after.table.right) < 1);
+      assert.equal(after["compact-card"].width, 320, "A resource's smaller native limit must win");
+      assert.deepEqual(after["detached-card"], before["detached-card"], "Cards outside the thread must retain native geometry");
+    });
     await t.test("composer shares the reading column edges in a roomy transcript", () => assertComposer(after));
     await t.test("Codex uses 18px text and wraps complete lines at about 125 characters", async () => {
       for (const id of ["prose", "list-text", "user-prose", "short-prompt", "list-intro", "reply"]) {
@@ -357,6 +385,7 @@ test("one-shot injection widens native renderer geometry and survives SPA change
         return result;
       })()`);
       assert.equal(roomy.table.width, 1152, "A dense table must expand just enough for its content");
+      assertResourceCard(roomy);
       assert.ok(roomy.table.width > roomy.prose.width && roomy.table.width < roomy.code.width);
       assert.ok(Math.abs(roomy.table.x - roomy.code.x - (roomy.code.right - roomy.table.right)) < 1);
       assert.equal(constrained.code.width, 1048);
@@ -378,12 +407,14 @@ test("one-shot injection widens native renderer geometry and survives SPA change
     assert.equal(compact.composer.width, 688);
     assert.equal(compact["message-body"].width, 688);
     assertColumns(compact);
+    assertResourceCard(compact);
     assertComposer(compact);
     await evaluate("document.querySelector('#shell').style.width=''; true");
     await evaluate("document.querySelector('.thread-scroll-container').insertAdjacentHTML('beforeend','<aside id=summary data-pip-obstacle=thread-summary-panel>Summary</aside>'); true");
     const summary = await evaluate("measure()");
     assertWide(summary);
     assertColumns(summary);
+    assertResourceCard(summary);
     assert.equal(summary.paddingEnd, 316);
     assert.ok(summary.table.right <= summary.summary.x, "Table and prose must avoid the native 300px summary obstacle");
     await t.test("only the active chat's inline panel shifts its reading column", async () => {

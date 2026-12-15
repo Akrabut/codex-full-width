@@ -5,7 +5,9 @@ opens your existing, signed app and applies one stylesheet in memory; it does
 not modify the official app bundle.
 
 Codex replies, activity rows, preview cards, and the thread input box share
-one centered column. Messages use at least 18px text with 1.65× line spacing.
+one centered column. Resource cards, including grouped chats, align their
+outer borders with the text unless the app sets a narrower limit.
+Messages use at least 18px text with 1.65× line spacing.
 At 18px the column fits roughly 125 English characters per line and reaches
 about 1,180 displayed pixels at 110% zoom. It shrinks in narrower windows.
 The launcher leaves app zoom and input text size alone. Your prompts align
