@@ -277,6 +277,31 @@ export const FULL_WIDTH_CSS = `
   background-color: var(--color-token-main-surface-primary) !important;
 }
 
+/* In split view the summary is a portal anchored to the chat, not a
+   sibling of it. Keep it above the scrolling viewport so a narrow pane
+   never has to share its width with a 300px card. */
+:root[data-codex-window-type="electron"] body:has(
+  [data-slot="popover-content"][data-state="open"]:not([inert]) [data-pip-obstacle="thread-summary-panel-popover"]
+):has([data-thread-summary-panel-toggle][aria-pressed="true"]:not([data-orbit-profile-trigger], [data-app-shell-active-page="false"] *)) {
+  --codex-summary-height: min(224px, 24vh / var(--codex-window-zoom, 1));
+
+  & [data-app-shell-page-surface]:has(
+    [data-thread-summary-panel-toggle][aria-pressed="true"]:not([data-orbit-profile-trigger], [data-app-shell-active-page="false"] *)
+  ) [data-app-shell-main-pane] [data-request-input-activity-root]:not([data-app-shell-active-page="false"] *) {
+    box-sizing: border-box;
+    --thread-scroll-edge: calc(var(--app-shell-header-height, var(--height-toolbar, 40px)) + var(--codex-summary-height) + 16px);
+    padding-block-start: var(--thread-scroll-edge);
+  }
+
+  & [data-slot="popover-content"][data-state="open"] [data-pip-obstacle="thread-summary-panel-popover"] {
+    /* Radix measures the whole chat anchor in zoomed pixels. */
+    inline-size: calc(var(--radix-popover-trigger-width, 316px) / var(--codex-window-zoom, 1) - 16px) !important;
+    max-block-size: var(--codex-summary-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Reserve the inline panel once, on the transcript and footer of its own chat. */
 :root[data-codex-window-type="electron"] :is(
   [data-request-input-activity-root]:has(~ * [data-pip-obstacle="thread-summary-panel"]),

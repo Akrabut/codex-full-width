@@ -17,9 +17,12 @@ Simple Markdown tables line up with the text. Tables with more content
 expand only as far as needed, up to the available transcript width. If the
 columns still can't fit, you can scroll sideways inside the table.
 
-Code and diffs keep the wider 90% layout, with native
-padding. The stylesheet also makes room for the active chat's summary panel,
-removes a narrow task-title cap, and gives the fixed header an opaque
+In split view, the floating summary scrolls independently above the chat
+without covering messages or narrowing the conversation. Closing it returns
+the space to the chat. Pinned summaries stay beside the conversation.
+
+Code and diffs keep the wider 90% layout, with native padding. The stylesheet
+also removes a narrow task-title cap and gives the fixed header an opaque
 background. Dot keeps its separate 48em prose cap and 1.8× line spacing.
 
 ## Before and after

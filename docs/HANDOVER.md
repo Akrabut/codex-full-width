@@ -81,11 +81,15 @@ geometry assertions. Changing only the two CSS declarations makes the launcher
 reject its own width probe. Revalidate gutters, composer, tables, and panels.
 
 When an inline summary panel is open, reserve 316px once on that chat's
-transcript and footer, clearing the native shift. Inactive mounted chats
-must not move the current column. The stylesheet also
-uncaps the recognized 320px title descendant and makes the semantic app header
-opaque. These selectors and dimensions depend on private DOM/CSS internals;
-they are candidates for breakage after every app update.
+transcript and footer, clearing the native shift. In split view, the floating
+summary is mounted outside the page. Match the open popover and the active
+page's pressed summary toggle, then reserve space above the scroll viewport
+using the native scroll edge. Size the summary to the chat anchor, accounting
+for zoom. Inactive pages and Dot's profile must not move the chat.
+
+The stylesheet also uncaps the recognized 320px title descendant and makes
+the semantic app header opaque. These selectors and dimensions depend on
+private DOM/CSS internals and can change with each app update.
 
 Only the existing document is styled. SPA navigation retains that document's
 style element. Full reloads, renderer replacement, and new windows are outside
@@ -114,6 +118,8 @@ agreement if it would interrupt work.
    against the paragraph and the dense table's bounds against the transcript.
    Check that any sideways scrolling is local to the table, not the chat.
 5. Open/close the summary panel. Check prose and tables do not overlap it.
+   With an editor beside a narrow chat, scroll the floating summary and
+   conversation separately, then close the summary and check the chat expands.
    Scroll under the header and check it remains opaque. Open a task with a
    long title and check the intended title cap is removed without broken controls.
 6. Navigate to another conversation. Check the same document remains styled.

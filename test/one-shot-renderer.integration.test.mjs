@@ -454,6 +454,69 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.equal(closed.prose.x, after.prose.x);
       assertComposer(closed);
     });
+    await t.test("split-view summaries scroll above the chat without narrowing it", async () => {
+      // In split view the header toggle belongs to the page, but the floating
+      // summary is mounted outside it and anchored to the chat pane.
+      await evaluate(`(() => {
+        render();
+        const shell = document.getElementById('shell');
+        shell.setAttribute('data-app-shell-main-pane', '');
+        const page = document.createElement('section');
+        page.setAttribute('data-app-shell-page-surface', '');
+        shell.before(page);
+        page.innerHTML = '<header style="position:absolute"><button data-thread-summary-panel-toggle></button></header>';
+        page.append(shell);
+        const root = shell.firstElementChild;
+        root.setAttribute('data-request-input-activity-root', '');
+        root.style.cssText = 'height:640px;padding-top:var(--thread-scroll-edge)';
+        const scroll = root.querySelector('.thread-scroll-container');
+        scroll.style.cssText = 'height:100%;overflow:auto;padding-top:calc(72px - var(--thread-scroll-edge))';
+        document.body.insertAdjacentHTML('beforeend', '<div id="portal" data-slot="popover-content"><div style="width:300px"><div style="height:464px"></div></div></div>');
+        return true;
+      })()`);
+      const layout = (width, zoom, mode) => evaluate(`(() => {
+        const shell = document.getElementById('shell');
+        shell.style.cssText = 'width:${width}px;zoom:${zoom};--app-shell-header-height:40px;--thread-scroll-edge:20px';
+        document.body.style.setProperty('--codex-window-zoom', '${zoom}');
+        const button = document.querySelector('header button');
+        button.setAttribute('aria-pressed', '${mode !== "other-page"}');
+        button.parentElement.dataset.appShellActivePage = '${mode !== "inactive"}';
+        button.toggleAttribute('data-orbit-profile-trigger', ${mode === "dot"});
+        const portal = document.getElementById('portal');
+        portal.dataset.state = '${mode === "closed" ? "closed" : "open"}';
+        portal.inert = ${mode === "inert"};
+        const pane = shell.getBoundingClientRect();
+        portal.style.cssText = 'position:fixed;zoom:${zoom};top:48px;right:' + ((innerWidth - pane.right) / ${zoom} + 8)
+          + 'px;--radix-popover-trigger-width:' + pane.width + 'px';
+        const panel = portal.firstElementChild;
+        panel.dataset.pipObstacle = '${mode === "menu" ? "unrelated" : "thread-summary-panel-popover"}';
+        const chat = shell.querySelector('.thread-scroll-container');
+        chat.scrollTop = 105;
+        panel.scrollTop = 60;
+        const box = el => el.getBoundingClientRect().toJSON();
+        return { pane:box(shell), panel:box(panel), chat:box(chat), panelScroll:panel.scrollTop,
+          panelOverflow:getComputedStyle(panel).overflowY,
+          chatScroll:chat.scrollTop, padding:parseFloat(getComputedStyle(chat).paddingTop),
+          composer:box(document.getElementById('composer')), prose:box(document.getElementById('prose')) };
+      })()`);
+      for (const [width, zoom] of [[610, 1], [440, 1.25], [320, 1], [610, 1.1]]) {
+        const before = await layout(width, zoom, "closed");
+        const view = await layout(width, zoom, "open");
+        assert.ok(view.chat.top >= view.panel.bottom,
+          `At ${width}px the chat begins at ${view.chat.top}, but the panel ends at ${view.panel.bottom}`);
+        assert.ok(Math.abs(view.panel.left - view.pane.left - 8 * zoom) < 1);
+        assert.ok(Math.abs(view.pane.right - view.panel.right - 8 * zoom) < 1);
+        assert.equal(view.panelOverflow, "auto", "Tall summaries must allow user scrolling");
+        assert.ok(view.chatScroll > 100 && view.panelScroll > 50, "Both surfaces must scroll independently");
+        assert.ok(view.chat.height > before.chat.height / 2, "Most of the pane remains available for chat");
+        assert.equal(view.padding, 0, "Do not count title clearance twice");
+        assert.equal(view.composer.bottom, before.composer.bottom);
+        assert.equal(view.prose.width, before.prose.width);
+        for (const mode of ["closed", "inert", "menu", "other-page", "inactive", "dot"]) {
+          assert.deepEqual((await layout(width, zoom, mode)).chat, before.chat, mode);
+        }
+      }
+    });
     const reloadFinished = nextCdpEvent(renderer, "Page.loadEventFired");
     await Promise.all([reloadFinished, renderer.send("Page.reload")]);
     const reloaded = await evaluate("measure()");
