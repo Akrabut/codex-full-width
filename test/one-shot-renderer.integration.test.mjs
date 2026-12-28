@@ -125,7 +125,23 @@ const fixture = `<!doctype html><html data-codex-window-type="electron"><head>
   }
   #summary { position:absolute; top:0; right:0; width:300px; height:200px; }
   .thread-scroll-container { position:relative; }
-</style></head><body><main id="shell"></main><script>
+</style></head><body><main id="shell"></main>
+<template id="new-chat-fixture">
+  <div style="container:home-main-content / inline-size">
+    <div class="group/home-composer-layout">
+      <div class="${contentClasses}"><div id="home-suggestions"><section class="group/home-suggestions">Suggestion</section></div></div>
+      <div><div class="${contentClasses}">
+        <div data-home-feed-composer class="contents">
+          <div data-codex-composer-root data-composer-placement="home" class="min-w-0 w-full">
+            <div id="home-project">Choose project</div>
+            <div id="home-input" data-composer-surface-variant>Draft</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</template>
+<script>
 window.render = () => document.querySelector('#shell').innerHTML = \`
 <div data-app-shell-main-content-top-fade class="relative flex min-h-0 flex-1 [--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)] @max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]">
   <div class="thread-scroll-container w-full">
@@ -362,6 +378,31 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.equal(Math.round(zoomed.prose.width), 1180);
       assert.equal(zoomed.table.width, zoomed.prose.width);
       assertComposer(zoomed);
+    });
+    await t.test("New Chat input, project picker and suggestions use the same column as thread text", async () => {
+      for (const [width, zoom, font] of [[1943, 1.1, 16], [1400, 1, 16], [800, 1.25, 16], [1920, 1, 20]]) {
+        const view = await evaluate(`(() => {
+          const shell = document.getElementById('shell');
+          const saved = shell.style.cssText;
+          try {
+            shell.style.cssText = 'width:${width}px;zoom:${zoom};--codex-chat-font-size:${font}px';
+            const box = el => el.getBoundingClientRect().toJSON();
+            const prose = box(document.getElementById('prose'));
+            shell.replaceChildren(document.getElementById('new-chat-fixture').content.cloneNode(true));
+            const home = Object.fromEntries([...shell.querySelectorAll('[id]')].map(el => [el.id, box(el)]));
+            return { prose, home };
+          } finally {
+            shell.style.cssText = saved;
+            render();
+          }
+        })()`);
+        for (const id of ["home-input", "home-project", "home-suggestions"]) {
+          for (const edge of ["x", "right"]) {
+            assert.ok(Math.abs(view.home[id][edge] - view.prose[edge]) < 1,
+              `${id} at ${width}px, zoom ${zoom}: expected ${edge} ${view.prose[edge]}, got ${view.home[id][edge]}`);
+          }
+        }
+      }
     });
     await t.test("dense tables center at intrinsic width, then wrap or scroll within the transcript", async () => {
       const { roomy, constrained, overflow, scrollLeft, transcriptOverflow } = await evaluate(`(() => {

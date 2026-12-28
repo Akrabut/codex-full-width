@@ -70,7 +70,10 @@ Codex uses the larger of 18px and the configured chat font size, with a
 1.65× line height for message text. The reading column is 59.6 times that
 font size: 1,072.8 CSS px at 18px (about 1,180 displayed at 110% zoom).
 Center the thread input on the same column without resizing its padded
-footer or changing the input font. Center regular rows as a unit.
+footer or changing the input font. On New Chat, the suggestions and composer
+sit in separate padded rows. Set their shared width limit on the home layout,
+including both padding edges so the usable width matches the text column.
+Center regular rows as a unit.
 For mixed replies, center only their text and cards: tables, code, and diffs
 can also appear inside list items. Dot uses a separate 48em / 1.8× fallback.
 
@@ -117,6 +120,8 @@ agreement if it would interrupt work.
    dense table. At wide and narrow window sizes, check the short table's edges
    against the paragraph and the dense table's bounds against the transcript.
    Check that any sideways scrolling is local to the table, not the chat.
+   At the same pane width and zoom, compare both edges of the New Chat
+   input, project picker, and suggestions with the thread's reading column.
 5. Open/close the summary panel. Check prose and tables do not overlap it.
    With an editor beside a narrow chat, scroll the floating summary and
    conversation separately, then close the summary and check the chat expands.

@@ -175,9 +175,10 @@ export const FULL_WIDTH_CSS = `
   }
 }
 
-/* Share one measure with the visible Codex thread input, not its padded footer.
-   Depending on the layout, the footer is inside or beside the scroller. */
+/* Share one measure across New Chat, the transcript and the visible thread
+   input. Its padded footer can be inside or beside the scroller. */
 :root[data-codex-window-type="electron"] :is(
+  [class~="group/home-composer-layout"],
   .thread-scroll-container [data-turn-transcript],
   :is(
     .thread-scroll-container:has([data-turn-transcript]) [data-thread-scroll-footer],
@@ -192,6 +193,15 @@ export const FULL_WIDTH_CSS = `
     max-inline-size: var(--codex-reading-width);
     margin-inline: auto;
   }
+}
+
+/* New Chat has separate padded rows for suggestions and the input. Set their
+   shared native limit so their inner edges match prose, even at narrow widths. */
+:root[data-codex-window-type="electron"] [class~="group/home-composer-layout"]:has([data-composer-placement="home"]) {
+  --thread-content-responsive-max-width: min(
+    var(--thread-content-max-width),
+    var(--codex-reading-width) + 2 * var(--padding-toolbar, 1rem)
+  );
 }
 
 /* Center whole Codex rows so tool cards, replies, and prompts share one column.

@@ -5,7 +5,8 @@ opens your existing, signed app and applies one stylesheet in memory; it does
 not modify the official app bundle.
 
 Codex replies, activity rows, preview cards, and the thread input box share
-one centered column. Resource cards, including grouped chats, align their
+one centered column. The New Chat input, project picker, and suggestions
+use that same width. Resource cards, including grouped chats, align their
 outer borders with the text unless the app sets a narrower limit.
 Messages use at least 18px text with 1.65× line spacing.
 At 18px the column fits roughly 125 English characters per line and reaches
