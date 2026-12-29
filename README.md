@@ -25,6 +25,9 @@ the space to the chat. Pinned summaries stay beside the conversation.
 Code and diffs keep the wider 90% layout, with native padding. The stylesheet
 also removes a narrow task-title cap and gives the fixed header an opaque
 background. Dot keeps its separate 48em prose cap and 1.8× line spacing.
+In Dot's redesigned chat, incoming text bubbles use the theme's translucent
+background. Outgoing messages, large emoji, and attachment cards keep their
+native styling.
 
 ## Before and after
 

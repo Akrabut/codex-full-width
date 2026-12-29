@@ -75,7 +75,10 @@ sit in separate padded rows. Set their shared width limit on the home layout,
 including both padding edges so the usable width matches the text column.
 Center regular rows as a unit.
 For mixed replies, center only their text and cards: tables, code, and diffs
-can also appear inside list items. Dot uses a separate 48em / 1.8× fallback.
+can also appear inside list items. Dot uses a separate 48em / 1.8× fallback. In
+Dot's redesigned chat, use `--color-background-dot-message` on incoming text
+bubbles only. Fall back to the native row color if the theme token is missing.
+Do not change the shared hover color or override outgoing bubbles.
 
 If intentionally changing the 90% policy, update both CSS variables in
 `FULL_WIDTH_CSS`, the hard-coded `90%` comparisons in

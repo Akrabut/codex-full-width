@@ -161,6 +161,13 @@ export const FULL_WIDTH_CSS = `
   --composer-adjacent-max-width: 90% !important;
 }
 
+/* Dot's activity redesign uses a solid hover color for incoming messages.
+   Restore the theme's translucent fill only on ordinary text replies. */
+:root[data-codex-window-type="electron"] .messaging-root.messaging-embedded[data-activity-redesign]
+  .message-list .message-row:not(.self, .assistant) .message-bubble:has(> .message-text:not(.big-emoji)) {
+  background-color: var(--color-background-dot-message, var(--codex-row-hover));
+}
+
 /* Limit prose without narrowing the transcript or its wide blocks. */
 :root[data-codex-window-type="electron"] :is(
   .thread-scroll-container :is([data-markdown-text-style="assistant-message"], [data-markdown-text-tone="user-message"]),

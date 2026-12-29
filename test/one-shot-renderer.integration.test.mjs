@@ -379,6 +379,36 @@ test("one-shot injection widens native renderer geometry and survives SPA change
       assert.equal(zoomed.table.width, zoomed.prose.width);
       assertComposer(zoomed);
     });
+    await t.test("only incoming Dot text bubbles follow the theme in the redesigned chat", async () => {
+      const samples = await evaluate(`(() => {
+        const root = document.createElement('div');
+        root.className = 'messaging-root messaging-embedded';
+        root.style.cssText = '--codex-row-hover:#242424;--color-background-dot-message:light-dark(rgb(18 52 86 / 5%), rgb(171 205 239 / 8%))';
+        root.innerHTML = '<style>.message-list .message-bubble { background:var(--codex-row-hover) }</style>' +
+          '<div class="message-list">' +
+          '<div class="message-row"><div class="message-bubble"><span class="message-text">Reply</span></div></div>' +
+          '<div class="message-row self"><div class="message-bubble"><span class="message-text">Prompt</span></div></div>' +
+          '<div class="message-row assistant"><div class="message-bubble"><span class="message-text">Other</span></div></div>' +
+          '<div class="message-row"><div class="message-bubble"><span class="message-text big-emoji">🌱</span></div></div>' +
+          '<div class="message-row"><div class="message-bubble">Attachment</div></div></div>';
+        document.body.append(root);
+        try {
+          const colors = () => Array.from(root.querySelectorAll('.message-bubble'), el => getComputedStyle(el).backgroundColor);
+          const original = colors();
+          root.setAttribute('data-activity-redesign', '');
+          root.style.colorScheme = 'dark';
+          const dark = colors();
+          root.style.colorScheme = 'light';
+          const light = colors();
+          root.style.setProperty('--color-background-dot-message', 'initial');
+          return { original, dark, light, missing:colors() };
+        } finally { root.remove(); }
+      })()`);
+      assert.deepEqual(samples.original, Array(5).fill("rgb(36, 36, 36)"));
+      assert.deepEqual(samples.dark, ["rgba(171, 205, 239, 0.08)", ...samples.original.slice(1)]);
+      assert.deepEqual(samples.light, ["rgba(18, 52, 86, 0.05)", ...samples.original.slice(1)]);
+      assert.deepEqual(samples.missing, samples.original, "Missing theme colors must fall back to the native bubble");
+    });
     await t.test("New Chat input, project picker and suggestions use the same column as thread text", async () => {
       for (const [width, zoom, font] of [[1943, 1.1, 16], [1400, 1, 16], [800, 1.25, 16], [1920, 1, 20]]) {
         const view = await evaluate(`(() => {
